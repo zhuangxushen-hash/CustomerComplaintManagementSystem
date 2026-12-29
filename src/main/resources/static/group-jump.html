@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>正在打开客户群</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f5f6f8;
+      color: #1f2329;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 360px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      margin: 0 auto 18px;
+      border: 3px solid #e5e8ed;
+      border-top-color: #07c160;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h1 { font-size: 17px; font-weight: 500; margin-bottom: 10px; }
+    p { font-size: 14px; color: #646a73; line-height: 1.7; }
+    .err { color: #d83931; }
+    .hint { font-size: 12px; color: #8f959e; margin-top: 14px; }
+    button {
+      margin-top: 18px;
+      padding: 10px 22px;
+      font-size: 14px;
+      color: #fff;
+      background: #07c160;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:active { background: #06ad56; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="loading" class="spinner"></div>
+    <h1 id="title">正在打开客户群…</h1>
+    <p id="desc">请稍候</p>
+    <p id="errmsg" class="err hidden"></p>
+    <p id="hint" class="hint hidden"></p>
+    <button id="retry" class="hidden">重试</button>
+  </div>
+
+  <!-- 老版 jweixin 1.2.0：包含 openEnterpriseChat + agentConfig，企业微信内置浏览器可用 -->
+  <script src="https://res.wx.qq.com/open/js/jweixin-1.2.0.js"></script>
+  <script>
+    var $ = function (id) { return document.getElementById(id); };
+
+    function getQuery(name) {
+      // 企微可能把 href 里的 & 转成 &amp;，先统一还原再解析
+      var search = window.location.search.replace(/&amp;/g, '&');
+      var m = new RegExp('[?&]' + name + '=([^&]*)(&|$)').exec(search);
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function fail(msg, hint) {
+      $('loading').classList.add('hidden');
+      $('title').textContent = '无法直接打开群聊';
+      $('desc').textContent = '请按下方提示操作';
+      $('errmsg').textContent = msg || '';
+      $('errmsg').classList.remove('hidden');
+      if (hint) {
+        $('hint').textContent = hint;
+        $('hint').classList.remove('hidden');
+      }
+      $('retry').classList.remove('hidden');
+    }
+
+    var corp = getQuery('corp');
+    var room = getQuery('room');
+
+    if (!corp || !room) {
+      fail('链接参数不完整', '请从告警消息重新点击链接');
+    } else if (!/MicroMessenger/i.test(navigator.userAgent) || !/wxwork/i.test(navigator.userAgent.toLowerCase())) {
+      fail('请在企业微信内打开此链接', '手机/电脑企业微信 → 收到告警的应用消息 → 点击「点击进群」');
+    } else {
+      // 注意：签名用的 URL 必须是当前页面完整地址（不含 # 及后面部分）
+      var signUrl = window.location.href.split('#')[0];
+      var bootUrl = '/qw/jump-api/signature?corp=' + encodeURIComponent(corp)
+                  + '&url=' + encodeURIComponent(signUrl);
+
+      fetch(bootUrl, { credentials: 'same-origin' })
+        .then(function (r) { return r.json().catch(function () { return null; }); })
+        .then(function (res) {
+          if (!res || res.code !== 0) {
+            fail('签名失败：' + (res && res.message ? res.message : '服务暂不可用'),
+                 '请确认该企业已在告警配置中登记，或稍后重试');
+            return;
+          }
+          if (typeof wx === 'undefined' || typeof wx.agentConfig !== 'function') {
+            fail('当前客户端不支持跳转', '请把企业微信升级到最新版本后重试');
+            return;
+          }
+          wx.agentConfig({
+            corpid: res.corpId,
+            agentid: res.agentId,
+            timestamp: res.timestamp,
+            nonceStr: res.nonceStr,
+            signature: res.signature,
+            jsApiList: ['openEnterpriseChat'],
+            success: function () {
+              $('desc').textContent = '即将进入群聊…';
+              wx.openEnterpriseChat({
+                chatId: room,
+                fail: function (e) {
+                  fail('打开群聊失败', '请确认你是该客户群的群成员（群外成员无法直接进群），或稍后重试');
+                }
+              });
+            },
+            fail: function (e) {
+              fail('身份校验失败：' + (e && e.errMsg ? e.errMsg : '未知错误'),
+                   '请确认已把本页域名加入该企业自建应用的「可信域名」');
+            }
+          });
+        })
+        .catch(function (e) {
+          fail('网络异常，请重试', String(e && e.message ? e.message : e));
+        });
+    }
+
+    $('retry').addEventListener('click', function () { window.location.reload(); });
+  </script>
+</body>
+</html>

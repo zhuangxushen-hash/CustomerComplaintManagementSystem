@@ -1,0 +1,4459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 页面若在 IDEA/JetBrains 内置预览(file/http :63342)打开，脚本会自动请求此处后端；留空则按端口推断 localhost:8866 -->
+  <meta name="wework-api-origin" content="">
+  <title>企业微信 · 配置与告警</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface2: #243044;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.15);
+      --danger: #f87171;
+      --success: #4ade80;
+      --radius: 10px;
+      --font: system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      background: linear-gradient(160deg, var(--bg) 0%, #152028 50%, #0c1218 100%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.5rem clamp(1rem, 4vw, 1.75rem) 3rem;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+    }
+
+    header h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.55rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .tabs button {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 0.55rem 1.15rem;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: 0.92rem;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .tabs button:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    .tabs button[aria-selected="true"] {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) + 2px);
+      padding: 1.35rem clamp(1rem, 2.5vw, 1.5rem);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .panel.active {
+      display: block;
+      animation: fade 0.24s ease;
+    }
+
+    @keyframes fade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.35rem;
+    }
+
+    .stat {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.7rem 0.95rem;
+      font-size: 0.88rem;
+      /* 文字（标签）在上、数值在下：DOM 中数值在前，用列反转调换视觉顺序 */
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 0.15rem;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 1.35rem;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .stat span {
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .toolbar--tight {
+      margin-bottom: 0;
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(51, 65, 85, 0.45);
+    }
+
+    .toolbar--spread {
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+    }
+
+    button.primary {
+      background: linear-gradient(180deg, #4fc3f7 0%, var(--accent) 100%);
+      color: #051018;
+      border: none;
+      font-weight: 600;
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.06);
+    }
+
+    button.ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.45rem 0.85rem;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.85rem;
+    }
+
+    button.ghost:hover {
+      border-color: var(--muted);
+      background: rgba(255,255,255,0.04);
+    }
+
+    button.danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: var(--danger);
+    }
+
+    button.small {
+      padding: 0.28rem 0.55rem;
+      font-size: 0.78rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.55rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .badge.on {
+      background: rgba(74, 222, 128, 0.18);
+      color: var(--success);
+    }
+
+    .badge.off {
+      background: rgba(248, 113, 113, 0.15);
+      color: var(--danger);
+    }
+
+    .mono {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 0.82rem;
+      word-break: break-all;
+    }
+
+    .muted { color: var(--muted); }
+
+    .danger-mark {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .checkbox-label-inline {
+      margin: 0 !important;
+      color: var(--text) !important;
+      font-size: 0.88rem !important;
+      font-weight: 500;
+    }
+
+    .toolbar-hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+      flex: 1;
+      min-width: 10rem;
+      line-height: 1.4;
+    }
+
+    .list-block-heading {
+      font-size: 0.8rem;
+      font-weight: 650;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .list-block-sub.page-footnote {
+      margin: 0.22rem 0 0;
+    }
+
+    .notify-textarea {
+      min-height: 4.25rem;
+    }
+
+    .sw-path-strong {
+      font-weight: 650;
+      color: var(--accent);
+      font-size: 0.86rem;
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .word-container-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.45rem 0.55rem 0.65rem;
+      min-height: 2.5rem;
+      background: rgba(26, 35, 50, 0.28);
+    }
+
+    .sw-section-title {
+      margin: 0 0 0.5rem;
+      font-size: 0.74rem;
+      font-weight: 650;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    form.card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      margin-bottom: 1.35rem;
+    }
+
+    form.card h3 {
+      margin: 0 0 0.2rem;
+      font-size: 1.06rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .card-lead {
+      margin: 0 0 1rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.5;
+      max-width: 70ch;
+    }
+
+    .form-section {
+      margin-bottom: 1.15rem;
+      padding-bottom: 1.15rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+    }
+
+    .form-section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .form-section-title {
+      margin: 0 0 0.72rem;
+      font-size: 0.74rem;
+      font-weight: 650;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .field-hint {
+      margin: 0.32rem 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+      max-width: 72ch;
+    }
+
+    .status-line {
+      margin: 0 0 0.38rem;
+      font-size: 0.82rem;
+      line-height: 1.38;
+      min-height: 1.2em;
+    }
+
+    .span-all {
+      grid-column: 1 / -1;
+    }
+
+    .panel-block {
+      margin-bottom: 1.35rem;
+    }
+
+    .panel-block:last-child {
+      margin-bottom: 0;
+    }
+
+    .panel-block > .toolbar {
+      margin-bottom: 0.65rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 0.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(26, 35, 50, 0.35);
+    }
+
+    .table-wrap table {
+      font-size: 0.825rem;
+    }
+
+    .table-wrap th,
+    .table-wrap td {
+      padding: 0.52rem 0.62rem;
+    }
+
+    .table-wrap th {
+      white-space: nowrap;
+      background: rgba(36, 48, 68, 0.65);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .table-wrap tbody tr:nth-child(even) {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .page-footnote {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: -0.5rem;
+      margin-bottom: 0.75rem;
+      line-height: 1.45;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 0.75rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+
+    input[type="text"], input[type="password"], input[type="number"], textarea {
+      width: 100%;
+      padding: 0.45rem 0.55rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.88rem;
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-dim);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-top: 0.35rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1.35rem;
+      right: 1.35rem;
+      max-width: min(420px, calc(100vw - 2rem));
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius);
+      font-size: 0.88rem;
+      box-shadow: 0 10px 35px rgba(0,0,0,0.45);
+      z-index: 50;
+      animation: slide 0.22s ease;
+      border: 1px solid var(--border);
+    }
+
+    .toast.ok {
+      background: #143524;
+      border-color: rgba(74, 222, 128, 0.35);
+      color: #bbf7d0;
+    }
+
+    .toast.err {
+      background: #351818;
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+
+    @keyframes slide {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .word-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.65rem;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 0.35rem 0;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.5rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.82rem;
+    }
+
+    .chip input { margin: 0; }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 1rem 0;
+      text-align: center;
+    }
+
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0;
+      max-width: min(700px, 96vw);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+
+    dialog::backdrop {
+      background: rgba(5, 10, 15, 0.72);
+    }
+
+    dialog .dlg-body {
+      padding: 1.15rem;
+    }
+
+    dialog .dlg-actions {
+      padding: 0.85rem 1.15rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 0.5rem;
+      justify-content: flex-end;
+    }
+
+    dialog h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.12rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    dialog .dlg-lead {
+      margin: 0 0 1rem;
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.45;
+      max-width: 66ch;
+    }
+
+    .dlg-body .form-section {
+      border-bottom-color: rgba(51, 65, 85, 0.42);
+    }
+
+    .dlg-body .grid {
+      gap: 0.65rem;
+    }
+
+    .api-banner {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-bottom: 1rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: var(--accent-dim);
+      font-size: 0.86rem;
+    }
+
+    .api-banner.visible {
+      display: flex;
+    }
+
+    .api-banner input {
+      flex: 1;
+      min-width: 180px;
+      max-width: 320px;
+      padding: 0.35rem 0.5rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+    }
+
+    textarea.pem-area {
+      width: 100%;
+      min-height: 132px;
+      padding: 0.55rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      resize: vertical;
+      box-sizing: border-box;
+    }
+
+    .cfg-mode-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .cfg-mode-bar .mode-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-right: 0.25rem;
+    }
+
+    body.config-ui-mode-ops .dev-only {
+      display: none !important;
+    }
+
+    body.config-ui-mode-dev .ops-only {
+      display: none !important;
+    }
+
+    /* 开发配置子 Tab（企业配置 / 账号维护） */
+    .dev-subtab-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 1rem 0 1.25rem;
+    }
+    body.dev-submode-accounts #dev-pane-config { display: none; }
+    body.dev-submode-config #dev-pane-accounts { display: none; }
+
+    /* 账号维护 */
+    #dev-pane-accounts .grid { align-items: end; }
+    .user-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .badge-enable { background:#dcfce7; color:#166534; padding:2px 8px; border-radius:999px; font-size:0.78rem; }
+    .badge-disable { background:#fee2e2; color:#991b1b; padding:2px 8px; border-radius:999px; font-size:0.78rem; }
+    .role-tag { font-size:0.82rem; color:var(--muted); }
+
+    .screen-branches { display: block; }
+    .screen-workspace { display: none; }
+    body.in-workspace .screen-branches { display: none; }
+    body.in-workspace .screen-workspace { display: block; }
+
+    .branch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .branch-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.15rem;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.12s;
+    }
+
+    .branch-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .branch-card h3 {
+      margin: 0 0 0.35rem;
+      font-size: 1.05rem;
+    }
+
+    .branch-card .branch-meta {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin: 0.2rem 0;
+    }
+
+    .branch-card .branch-id {
+      font-family: ui-monospace, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .branch-toolbar {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .branch-toolbar input[type="search"] {
+      flex: 1;
+      min-width: 180px;
+      max-width: 320px;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    .workspace-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .workspace-nav .crumb {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .workspace-nav .crumb strong {
+      color: var(--accent);
+    }
+
+    /* 会话查询：内容列最大宽度并超长省略，避免表格过宽 */
+    .arc-content {
+      max-width: 22rem;
+      min-width: 12rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 会话查询：群 ID 可点击，点开看该群全部消息 */
+    .arc-room-link {
+      color: var(--accent);
+      cursor: pointer;
+      border-bottom: 1px dashed transparent;
+    }
+    .arc-room-link:hover {
+      border-bottom-color: var(--accent);
+    }
+
+    /* 会话查询：群详情页头（与原筛选表单互斥显示） */
+    .arc-hidden { display: none !important; }
+    .arc-detail-head {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .arc-detail-title-wrap { flex: 1; min-width: 12rem; }
+    .arc-detail-title-wrap h3 { margin: 0; }
+    .arc-detail-title-wrap p { margin: 0.25rem 0 0; font-size: 0.85rem; }
+
+    .arc-pager .auto {
+      margin: 0 auto;
+    }
+
+    /* ===== 登录鉴权 UI ===== */
+    .login-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .login-overlay.show { display: flex; }
+    .login-card {
+      width: 320px;
+      max-width: 90vw;
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px 22px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    }
+    .login-card h2 { margin: 0 0 4px; font-size: 20px; }
+    .login-hint { margin: 0 0 16px; color: #64748b; font-size: 13px; }
+    .login-card label { display: block; font-size: 12px; color: #475569; margin: 10px 0 4px; }
+    .login-card input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    .login-card button.primary { width: 100%; margin-top: 16px; padding: 10px; }
+    .login-error { color: #dc2626; font-size: 13px; min-height: 18px; margin-top: 8px; }
+
+    .user-bar {
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 5px 8px 5px 14px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      font-size: 13px;
+    }
+    .user-bar[hidden] { display: none; }
+    .user-name { font-weight: 600; color: #0f172a; }
+    .role-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+    .role-badge.super { background: #fef3c7; color: #92400e; }
+    .role-badge.branch { background: #dbeafe; color: #1e40af; }
+    #btn-logout { margin-left: 2px; }
+  </style>
+</head>
+<body class="config-ui-mode-ops">
+  <div class="wrap">
+    <header>
+      <h1>企业微信管理台</h1>
+      <p>在同一页面维护租户会话存档参数、敏感词库，以及<strong>应用消息</strong>相关告警（敏感词 / 群内超时未回复）。数据保存在服务端 <span class="mono">data/</span> 目录。<span class="mono" id="build-tag" style="font-size:0.72rem;opacity:.6;">build 1214-0035</span></p>
+    </header>
+
+    <div class="user-bar" id="user-bar" hidden>
+      <span class="user-name" id="user-name"></span>
+      <span class="role-badge" id="user-role"></span>
+      <button type="button" class="ghost small" id="btn-logout">退出</button>
+    </div>
+
+    <div id="api-banner" class="api-banner" role="status">
+      <span>当前页面不在 Spring Boot 上打开，REST 请求已指向后端：</span>
+      <input type="text" id="api-origin-input" spellcheck="false" autocomplete="off" placeholder="http://localhost:8866">
+      <button type="button" class="ghost small" id="api-origin-apply">应用并刷新</button>
+    </div>
+
+    <!-- 分公司主体选择 -->
+    <section id="screen-branches" class="screen-branches">
+      <div class="branch-toolbar">
+        <button type="button" class="primary" id="btn-add-branch">新增分公司</button>
+        <input type="search" id="branch-search" placeholder="搜索名称 / 域名 / ID" autocomplete="off">
+        <span class="muted" id="branch-count-label">—</span>
+      </div>
+      <div id="branch-grid" class="branch-grid">
+        <div class="empty">加载中…</div>
+      </div>
+    </section>
+
+    <div id="screen-workspace" class="screen-workspace">
+    <div class="workspace-nav">
+      <button type="button" class="ghost small" id="btn-back-branches">← 返回分公司列表</button>
+      <span class="crumb">当前主体：<strong id="current-branch-name">—</strong> <span class="mono" id="current-branch-route"></span></span>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-cfg" aria-selected="true" aria-controls="panel-cfg">企业微信配置</button>
+      <button type="button" role="tab" id="tab-sw" aria-selected="false" aria-controls="panel-sw">敏感词</button>
+      <button type="button" role="tab" id="tab-archive" aria-selected="false" aria-controls="panel-archive">会话查询</button>
+      <button type="button" role="tab" id="tab-gm" aria-selected="false" aria-controls="panel-gm">客户群监控</button>
+      <button type="button" role="tab" id="tab-nr" aria-selected="false" aria-controls="panel-nr">告警记录</button>
+      <button type="button" role="tab" id="tab-qa" aria-selected="false" aria-controls="panel-qa">问答库</button>
+    </div>
+
+    <!-- 企业微信配置 -->
+    <section id="panel-cfg" class="panel active" role="tabpanel" aria-labelledby="tab-cfg">
+      <div class="stats-row" id="cfg-stats">
+        <div class="stat"><strong>—</strong><span>总配置</span></div>
+        <div class="stat"><strong>—</strong><span>已启用</span></div>
+        <div class="stat"><strong>—</strong><span>已禁用</span></div>
+      </div>
+
+      <div class="cfg-mode-bar">
+        <span class="mode-label">界面模式</span>
+        <button type="button" class="primary small" id="btn-mode-ops" aria-pressed="true">运营配置</button>
+        <button type="button" class="ghost small" id="btn-mode-dev" aria-pressed="false">开发配置</button>
+      </div>
+
+      <div class="card ops-only" id="card-ops-hint">
+        <h3>运营配置说明</h3>
+        <p class="card-lead">在此模式下可编辑列表中已有企业的<strong>显示名称</strong>、<strong>客户群回复超时（分钟）</strong>、<strong>是否开启超时未跟应用通知</strong>、<strong>通知人员</strong>，以及<strong>销售负责人联系方式</strong>（问答库答案里的 {salesName} / {salesPhone} / {salesWechat} / {salesNote} / {servicePhone} 取这里的值）。新增企业、填写秘钥或调整拉取/启用等请切换到「开发配置」并通过密码校验。</p>
+      </div>
+
+    <div class="dev-only" id="dev-subtabs">
+      <div class="dev-subtab-bar" role="tablist">
+        <span class="mode-label">开发配置</span>
+        <button type="button" class="primary small" id="btn-dev-tab-config" aria-pressed="true">企业配置</button>
+        <button type="button" class="ghost small" id="btn-dev-tab-accounts" aria-pressed="false">账号维护</button>
+      </div>
+      <div id="dev-pane-config">
+    <form class="card dev-only" id="form-add-config">
+        <h3>新增企业配置</h3>
+        <p class="card-lead">按区块填写即可。存档秘钥与会话存档 JNI 必填；自建应用密钥仅在你需要<strong>解析客户群名称</strong>、<strong>应用消息告警</strong>（敏感词 / 超时未回复）时使用。</p>
+
+        <div class="form-section">
+          <div class="form-section-title">企业与应用</div>
+          <div class="grid">
+            <div>
+              <label for="add-name">显示名称</label>
+              <input type="text" id="add-name" placeholder="例如：总部存档">
+            </div>
+            <div>
+              <label for="add-corpid">企业 ID（corpid）</label>
+              <input type="text" id="add-corpid" placeholder="wwxxxxxxxx" autocomplete="off">
+            </div>
+            <div class="span-all">
+              <label for="add-agent-id">自建应用 AgentId（可选）</label>
+              <input type="text" id="add-agent-id" placeholder="应用管理 → 应用详情" autocomplete="off">
+              <p class="field-hint">与下方「群信息秘钥」须为<strong>同一自建应用</strong>；发送应用通知、调用客户联系类接口均需此应用。</p>
+            </div>
+            <div class="span-all">
+              <label for="add-group-jump-host">群跳转可信域名（可选）</label>
+              <input type="text" id="add-group-jump-host" placeholder="例如：yijunlaw.cn" autocomplete="off">
+              <p class="field-hint">仅填域名，不加 https://；决定告警「点击进群」与日报榜单链接。留空则回退 yml 映射，可随时在后台修改、无需重启。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">会话存档与解密</div>
+          <div class="grid">
+            <div class="span-all">
+              <label for="add-session-archive-secret">会话存档秘钥 <span class="danger-mark">*</span></label>
+              <input type="password" id="add-session-archive-secret" placeholder="管理后台 → 管理工具 → 聊天内容存档" autocomplete="new-password" required aria-required="true">
+              <p class="field-hint">必填；用于 JNI 拉取会话存档。列表与详情不返回明文。</p>
+            </div>
+            <div class="span-all">
+              <label for="add-group-info-secret">群信息秘钥（可选）</label>
+              <input type="password" id="add-group-info-secret" placeholder="自建应用 Secret（客户联系等）" autocomplete="new-password">
+              <p class="field-hint">与客户联系存档秘钥<strong>不得混用</strong>；用于群名解析与「应用消息」通知。不配则无法用应用消息告警。</p>
+            </div>
+            <div class="span-all">
+              <label for="add-private-key-pem">RSA 解密私钥（PEM 全文，可选）</label>
+              <textarea id="add-private-key-pem" class="pem-area" spellcheck="false" wrap="off" placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;…&#10;-----END RSA PRIVATE KEY-----"></textarea>
+              <p class="field-hint">粘贴完整 PEM（含首尾行），写入服务端 <span class="mono">data/wework-configs.json</span>。留空则退回全局 <span class="mono">wework.finance.private-key-path</span>。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">存档拉取</div>
+          <div class="grid">
+            <div>
+              <label for="add-timeout">单次拉取超时（秒）</label>
+              <input type="number" id="add-timeout" value="10" min="1">
+              <p class="field-hint">传给 Finance SDK GetChatData 的超时。</p>
+            </div>
+            <div>
+              <label for="add-limit">单次最多条数</label>
+              <input type="number" id="add-limit" value="1000" min="1" max="1000">
+              <p class="field-hint">官方单次上限 1000。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">告警与应用通知</div>
+          <div class="grid">
+            <div>
+              <label for="add-reply-timeout-minutes">客户群内「超时未跟」阈值（分钟）</label>
+              <input type="number" id="add-reply-timeout-minutes" value="120" min="1" max="525600">
+              <p class="field-hint">客户最后发言后，超该时间且无员工在同群跟进则发<strong>应用消息</strong>（与前述存档拉取超时无关）。</p>
+            </div>
+            <div class="checkbox-row span-all">
+              <input type="checkbox" id="add-reply-timeout-notify-enabled" checked>
+              <label for="add-reply-timeout-notify-enabled" class="checkbox-label-inline">开启「客户群超时未跟」应用消息通知</label>
+              <p class="field-hint">关闭后仍按会话维护 SLA 状态，但不会发应用消息；敏感词告警不受影响。</p>
+            </div>
+            <div class="span-all">
+              <label for="add-notify-user-ids">通知人员 userid</label>
+              <textarea id="add-notify-user-ids" class="pem-area notify-textarea" spellcheck="false" wrap="off" placeholder="每行一个 userid，或英文逗号分隔">KongChun</textarea>
+              <p class="field-hint">与通讯录 userid 一致。默认示例 KongChun 仅在前端表单；服务端可清空。用于敏感词与超时未回复双场景。</p>
+            </div>
+            <div class="checkbox-row">
+              <input type="checkbox" id="add-enabled" checked>
+              <label for="add-enabled" class="checkbox-label-inline">启用本企业存档任务</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar toolbar--tight">
+          <button type="submit" class="primary">保存配置</button>
+          <span class="toolbar-hint">保存后若有进程内缓存，极端情况下可能需重启后全量生效。</span>
+        </div>
+      </form>
+      </div><!-- /dev-pane-config -->
+
+      <div id="dev-pane-accounts" hidden>
+        <form class="card" id="form-add-user">
+          <h3>新增账号</h3>
+          <p class="card-lead">创建后台登录账号。超管可见全部分公司；分公司用户需至少分配一个分公司。</p>
+          <div class="grid">
+            <div>
+              <label for="add-user-username">用户名（登录名）</label>
+              <input type="text" id="add-user-username" placeholder="如 bingkun" autocomplete="off" required>
+            </div>
+            <div>
+              <label for="add-user-display">显示名</label>
+              <input type="text" id="add-user-display" placeholder="如 示例甲运营" autocomplete="off">
+            </div>
+            <div>
+              <label for="add-user-password">初始密码（≥6 位）</label>
+              <input type="password" id="add-user-password" autocomplete="new-password" required>
+            </div>
+            <div>
+              <label for="add-user-role">角色</label>
+              <select id="add-user-role">
+                <option value="SUPER_ADMIN">超级管理员</option>
+                <option value="BRANCH_USER" selected>分公司用户</option>
+              </select>
+            </div>
+            <div class="span-all" id="add-user-branch-wrap">
+              <label for="add-user-branch-ids">关联分公司（可多选）</label>
+              <select id="add-user-branch-ids" multiple size="4"></select>
+              <p class="field-hint">分公司用户必须至少选一个；超管无需选择。</p>
+            </div>
+          </div>
+          <div class="toolbar toolbar--tight">
+            <button type="submit" class="primary">创建账号</button>
+          </div>
+        </form>
+
+        <div class="panel-block">
+          <div class="toolbar toolbar--spread">
+            <div><div class="list-block-heading">账号列表</div></div>
+            <button type="button" class="ghost" id="btn-refresh-users">刷新列表</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>用户名</th>
+                  <th>显示名</th>
+                  <th>角色</th>
+                  <th>分公司</th>
+                  <th>状态</th>
+                  <th>更新时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="user-table-body">
+                <tr><td colspan="7" class="empty">加载中…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div><!-- /dev-pane-accounts -->
+    </div><!-- /dev-subtabs -->
+
+      <div class="panel-block">
+        <div class="toolbar toolbar--spread">
+          <div>
+            <div class="list-block-heading">配置列表</div>
+            <p class="page-footnote list-block-sub">仅展示概要；密钥与 PEM 仅存服务端，接口不回明文。</p>
+          </div>
+          <button type="button" class="ghost" id="btn-refresh-cfg">刷新列表</button>
+        </div>
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>Corpid</th>
+              <th>AgentId</th>
+              <th>跳转域名</th>
+              <th>会话存档秘钥</th>
+              <th>群信息秘钥</th>
+              <th>解密私钥</th>
+              <th>拉取(s)</th>
+              <th>Limit</th>
+              <th title="客户群超时未跟阈值">超时(min)</th>
+              <th title="是否发送客户群超时未跟应用消息">超时通知</th>
+              <th>通知</th>
+              <th>状态</th>
+              <th>更新时间</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="cfg-table-body">
+            <tr><td colspan="15" class="empty">加载中…</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 敏感词 -->
+    <section id="panel-sw" class="panel" role="tabpanel" aria-labelledby="tab-sw">
+      <div class="stats-row" id="sw-meta">
+        <div class="stat"><strong>—</strong><span>词库数量</span></div>
+        <div class="stat"><span class="muted mono sw-path-strong" id="sw-path">—</span><span>存储路径</span></div>
+      </div>
+
+      <form class="card" id="form-batch-add">
+        <h3>批量添加敏感词</h3>
+        <p class="card-lead">每行一词，或以英文逗号分隔；首尾空白会自动去掉。与上方企业配置共用本页，独立保存到服务端词库文件。</p>
+        <textarea id="batch-words" placeholder="敏感词甲&#10;敏感词乙"></textarea>
+        <div class="toolbar toolbar--tight">
+          <button type="submit" class="primary">添加到词库</button>
+        </div>
+      </form>
+
+      <div class="panel-block">
+        <div class="sw-section-title">词库预览</div>
+        <p class="page-footnote">勾选后可批量删除；双击单个词条快速删除。</p>
+        <div class="toolbar">
+          <button type="button" class="ghost" id="btn-refresh-sw">刷新列表</button>
+          <button type="button" class="ghost danger" id="btn-delete-selected">删除所选</button>
+          <button type="button" class="ghost danger" id="btn-clear-sw">清空词库</button>
+        </div>
+        <div id="word-container" class="word-container-box">
+          <div class="empty">加载中…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 会话查询（存档入库） -->
+    <section id="panel-archive" class="panel" role="tabpanel" aria-labelledby="tab-archive">
+      <div class="stats-row" id="arc-meta">
+        <div class="stat"><strong id="arc-total">—</strong><span>命中消息数</span></div>
+        <div class="stat"><span class="muted mono">/api/archive</span><span>查询与导出接口</span></div>
+      </div>
+
+      <!-- 群详情视图：点会话结果里的群名后切入，与原筛选列表互斥 -->
+      <div class="card arc-detail-head arc-hidden" id="arc-detail-head">
+        <button type="button" class="ghost small" id="btn-arc-detail-back">← 返回会话查询</button>
+        <div class="arc-detail-title-wrap">
+          <h3 id="arc-detail-title">群消息</h3>
+        </div>
+        <button type="button" class="ghost small" id="btn-arc-detail-export">导出该群 Excel</button>
+      </div>
+
+      <form class="card" id="form-arc-filter">
+        <h3>会话查询</h3>
+        <p class="card-lead">按条件筛选已入库的企微会话消息；若未开启「会话存档入库」（<span class="mono">wework.finance.archive-db.enabled</span>），列表始终为空。</p>
+        <div class="grid">
+          <div>
+            <label for="arc-corpid">企业 ID（模糊）</label>
+            <input type="text" id="arc-corpid" placeholder="ww..." autocomplete="off">
+          </div>
+          <div>
+            <label for="arc-groupname">群名（模糊）</label>
+            <input type="text" id="arc-groupname" placeholder="搜索群名" autocomplete="off">
+          </div>
+          <div>
+            <label for="arc-keyword">正文关键词</label>
+            <input type="text" id="arc-keyword" placeholder="搜索消息内容" autocomplete="off">
+          </div>
+          <div>
+            <label for="arc-start">开始日期</label>
+            <input type="date" id="arc-start">
+          </div>
+          <div>
+            <label for="arc-end">结束日期</label>
+            <input type="date" id="arc-end">
+          </div>
+        </div>
+        <div class="toolbar">
+          <button type="submit" class="primary" id="btn-arc-query">查询</button>
+          <button type="button" class="ghost" id="btn-arc-reset">重置</button>
+          <button type="button" class="ghost" id="btn-arc-export">导出 Excel</button>
+        </div>
+      </form>
+
+      <div class="panel-block">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>发送时间</th>
+                <th>企业</th>
+                <th>群名</th>
+                <th>发送人</th>
+                <th>所属团队</th>
+                <th>类型</th>
+                <th>内容</th>
+                <th>消息 ID</th>
+              </tr>
+            </thead>
+            <tbody id="arc-table-body">
+              <tr><td colspan="8" class="empty">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="toolbar toolbar--tight arc-pager">
+          <button type="button" class="ghost small" id="btn-arc-prev">上一页</button>
+          <span class="muted auto">第 <span id="arc-cur-page">1</span> 页 · 共 <span id="arc-page-total">0</span> 条</span>
+          <button type="button" class="ghost small" id="btn-arc-next">下一页</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 客户群监控（群创建时间 / 成员关系） -->
+    <section id="panel-gm" class="panel" role="tabpanel" aria-labelledby="tab-gm">
+      <div class="stats-row" id="gm-meta">
+        <div class="stat"><strong id="gm-total">—</strong><span>客户群总数</span></div>
+        <div class="stat"><strong id="gm-monitored">—</strong><span>已监控</span></div>
+        <div class="stat"><strong id="gm-uncovered">—</strong><span>未覆盖</span></div>
+        <div class="stat"><strong id="gm-permission-blind">—</strong><span>权限盲区</span></div>
+        <div class="stat"><strong id="gm-scanned">—</strong><span>最近扫描</span></div>
+      </div>
+      <p class="muted small" style="margin:6px 0 0">
+        客户群总数 = 已监控 + 未覆盖（含企微清单中拉不到详情的群）；会话存档含客户发言的群 <strong id="gm-archive-ref">—</strong> 个（仅供参考，不受群主可见范围限制，通常远小于总数）。权限盲区可去企微后台放开应用可见范围后重试。
+      </p>
+
+      <form class="card" id="form-gm-filter">
+        <h3>客户群监控</h3>
+        <p class="card-lead">
+          按条件筛选已入库的客户群，可查看建群时间、群主、人数与成员。需开启
+          <span class="mono">wework.finance.archive-db.enabled</span> 与
+          <span class="mono">wework.group-monitor.enabled</span>，并由定时任务（默认每天 03:07）或「立即扫描」写入数据。
+        </p>
+        <div class="grid">
+          <div>
+            <label for="gm-corpid">企业 ID（模糊）</label>
+            <input type="text" id="gm-corpid" placeholder="ww..." autocomplete="off">
+          </div>
+          <div>
+            <label for="gm-name">群名（模糊）</label>
+            <input type="text" id="gm-name" placeholder="搜索群名" autocomplete="off">
+          </div>
+          <div>
+            <label for="gm-owner">群主 userid（精确）</label>
+            <input type="text" id="gm-owner" placeholder="如 ZhangSan" autocomplete="off">
+          </div>
+          <div>
+            <label for="gm-cstart">建群时间起</label>
+            <input type="date" id="gm-cstart">
+          </div>
+          <div>
+            <label for="gm-cend">建群时间止</label>
+            <input type="date" id="gm-cend">
+          </div>
+        </div>
+        <div class="toolbar">
+          <button type="submit" class="primary" id="btn-gm-query">查询</button>
+          <button type="button" class="ghost" id="btn-gm-reset">重置</button>
+          <button type="button" class="ghost" id="btn-gm-scan">立即扫描</button>
+        </div>
+      </form>
+
+      <div class="panel-block">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>群名</th>
+                <th>群 ID</th>
+                <th>企业</th>
+                <th>群主</th>
+                <th>建群时间</th>
+                <th>人数</th>
+                <th>首次发现</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="gm-table-body">
+              <tr><td colspan="8" class="empty">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="toolbar toolbar--tight gm-pager">
+          <button type="button" class="ghost small" id="btn-gm-prev">上一页</button>
+          <span class="muted auto">第 <span id="gm-cur-page">1</span> 页 · 共 <span id="gm-page-total">0</span> 条</span>
+          <button type="button" class="ghost small" id="btn-gm-next">下一页</button>
+        </div>
+      </div>
+
+      <form class="card" id="form-gm-account">
+        <h3>按员工反查所在群</h3>
+        <p class="card-lead">
+          输入企业内部成员的 <span class="mono">userid</span>，查出该员工当前所在的所有客户群，用于合规核查「某人在哪些群里」。
+        </p>
+        <div class="grid">
+          <div>
+            <label for="gm-userid">员工 userid</label>
+            <input type="text" id="gm-userid" placeholder="如 ZhangSan" autocomplete="off">
+          </div>
+        </div>
+        <div class="toolbar">
+          <button type="submit" class="primary" id="btn-gm-acct-query">查询所在群</button>
+        </div>
+      </form>
+
+      <div class="panel-block">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>群名</th>
+                <th>群 ID</th>
+                <th>企业</th>
+                <th>建群时间</th>
+                <th>人数</th>
+              </tr>
+            </thead>
+            <tbody id="gm-acct-table-body">
+              <tr><td colspan="5" class="empty">输入 userid 后查询。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 告警记录（敏感词命中 / 群内超时未回复） -->
+    <section id="panel-nr" class="panel" role="tabpanel" aria-labelledby="tab-nr">
+      <div class="toolbar" id="nr-view-toggle" style="margin-bottom: 0.9rem;">
+        <button type="button" class="primary" id="btn-nr-view-detail">明细</button>
+        <button type="button" class="ghost" id="btn-nr-view-group">按群统计</button>
+      </div>
+
+      <div class="stats-row" id="nr-meta">
+        <div class="stat"><strong id="nr-total">—</strong><span>筛选结果</span></div>
+        <div class="stat"><strong id="nr-timeout">—</strong><span>超时未回复</span></div>
+        <div class="stat"><strong id="nr-sensitive">—</strong><span>敏感词命中</span></div>
+        <div class="stat"><strong id="nr-closure-rate">—</strong><span>超时已回复率</span></div>
+        <div class="stat"><strong id="nr-latency">—</strong><span>中位响应时长</span></div>
+        <div class="stat"><strong id="nr-overtime">—</strong><span>中位超时时长</span></div>
+        <div class="stat"><strong id="nr-retention">—</strong><span>流水保留天数</span></div>
+      </div>
+
+      <form class="card" id="form-nr-filter">
+        <h3>告警记录</h3>
+        <p class="card-lead">
+          查看已触发的企微告警流水：<strong>群内超时未回复</strong>与<strong>敏感词命中</strong>。
+          数据来自服务端流水文件 <span class="mono">data/sensitive-notify-records/{corpid}_notify.jsonl</span>，
+          按配置保留最近 N 天（每天 01:15 自动裁剪）。
+        </p>
+        <div class="grid">
+          <div>
+            <label for="nr-corpid">企业 ID</label>
+            <input type="text" id="nr-corpid" placeholder="ww..." autocomplete="off">
+          </div>
+          <div>
+            <label for="nr-type">告警类型</label>
+            <select id="nr-type">
+              <option value="">全部</option>
+              <option value="reply_timeout">超时未回复</option>
+              <option value="sensitive_hit">敏感词命中</option>
+            </select>
+          </div>
+          <div>
+            <label for="nr-replied">回复状态</label>
+            <select id="nr-replied">
+              <option value="">全部</option>
+              <option value="yes">已回复</option>
+              <option value="no">未回复</option>
+            </select>
+          </div>
+          <div>
+            <label for="nr-start">日期起</label>
+            <input type="date" id="nr-start">
+          </div>
+          <div>
+            <label for="nr-end">日期止</label>
+            <input type="date" id="nr-end">
+          </div>
+          <div>
+            <label for="nr-keyword">群名关键字</label>
+            <input type="text" id="nr-keyword" placeholder="搜索群名" autocomplete="off">
+          </div>
+        </div>
+        <div class="toolbar">
+          <button type="submit" class="primary" id="btn-nr-query">查询</button>
+          <button type="button" class="ghost" id="btn-nr-reset">重置</button>
+          <button type="button" class="ghost" id="btn-nr-7d">最近 7 天</button>
+          <button type="button" class="ghost" id="btn-nr-export">导出 Excel</button>
+        </div>
+      </form>
+
+      <div class="panel-block" id="nr-detail-block">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>企业</th>
+                <th>群名</th>
+                <th>告警类型</th>
+                <th>通知发送</th>
+                <th>超时阈值</th>
+                <th>回复状态</th>
+                <th>响应时长</th>
+                <th>详情</th>
+              </tr>
+            </thead>
+            <tbody id="nr-table-body">
+              <tr><td colspan="9" class="empty">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="toolbar toolbar--tight nr-pager">
+          <button type="button" class="ghost small" id="btn-nr-prev">上一页</button>
+          <span class="muted auto">第 <span id="nr-cur-page">1</span> 页 · 共 <span id="nr-page-total">0</span> 条</span>
+          <button type="button" class="ghost small" id="btn-nr-next">下一页</button>
+        </div>
+      </div>
+
+      <div class="panel-block" id="nr-group-block" hidden>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>群名</th>
+                <th>企业</th>
+                <th>超时告警次数</th>
+                <th>敏感词命中次数</th>
+                <th>合计</th>
+                <th>首次告警时间</th>
+                <th>末次告警时间</th>
+                <th>最长超时(分钟)</th>
+              </tr>
+            </thead>
+            <tbody id="nr-group-table-body">
+              <tr><td colspan="8" class="empty">切换视图后按当前筛选条件自动查询；一行一个群，按告警合计倒序。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="dlg-gm-members">
+      <div class="dlg-body">
+        <h2>群成员</h2>
+        <p class="card-lead mono" id="gm-members-title">—</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>成员 userid</th>
+                <th>类型</th>
+                <th>加入时间</th>
+                <th>邀请人</th>
+              </tr>
+            </thead>
+            <tbody id="gm-members-body">
+              <tr><td colspan="4" class="empty">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="ghost" id="dlg-gm-members-close">关闭</button>
+      </div>
+    </dialog>
+
+    <!-- 问答库（第一期仅超级管理员可见） -->
+    <section id="panel-qa" class="panel" role="tabpanel" aria-labelledby="tab-qa">
+      <div class="card">
+        <h3>分公司配置</h3>
+        <p class="card-lead">
+          兜底话术与自动回复开关<b>按分公司（企业微信主体）</b>独立配置。开关关闭时完全走原有固定话术，
+          与控制台行为一致；开启后才由问答库接管。
+        </p>
+        <div class="grid">
+          <div>
+            <label for="qa-corpid">分公司</label>
+            <select id="qa-corpid"></select>
+          </div>
+          <div>
+            <label for="qa-auto-reply">自动回复（总开关）</label>
+            <select id="qa-auto-reply">
+              <option value="0">关闭</option>
+              <option value="1">开启</option>
+            </select>
+          </div>
+          <div>
+            <label for="qa-trigger-timeout">超时未回复触发</label>
+            <select id="qa-trigger-timeout">
+              <option value="1">开启</option>
+              <option value="0">关闭</option>
+            </select>
+          </div>
+          <div>
+            <label for="qa-trigger-mention">客户 @ 机器人触发</label>
+            <select id="qa-trigger-mention">
+              <option value="1">开启</option>
+              <option value="0">关闭</option>
+            </select>
+          </div>
+          <div>
+            <label for="qa-fallback-hours">同群兜底最小间隔（小时）</label>
+            <input type="number" id="qa-fallback-hours" value="24" min="1" max="720">
+          </div>
+        </div>
+        <p class="muted" style="font-size:0.8rem;margin:0 0 0.5rem;">
+          总开关关闭时下面两项都不生效。@ 触发只认「@ 到本分公司的机器人账号」，匹配依据是账号在通讯录里的姓名；
+          客户 @ 群里的其他律师不会触发。同一群 5 分钟内只回一次。
+        </p>
+        <div>
+          <label for="qa-fallback-content">兜底话术（留空则用全局默认）</label>
+          <textarea id="qa-fallback-content" rows="3" placeholder="收到，我这边确认一下，稍后回复您。"></textarea>
+          <p class="muted" style="font-size:0.8rem;margin:0.35rem 0 0;">
+            可用占位符：<span class="mono">{groupName}</span>
+            <span class="mono">{salesName}</span>
+            <span class="mono">{salesPhone}</span>
+            <span class="mono">{salesWechat}</span>
+            <span class="mono">{salesNote}</span>
+            <span class="mono">{servicePhone}</span>
+            （姓名电话等<b>先取群所属团队的档案</b>，团队没配或该字段留空时用下面这套分公司默认值；
+            全都没有值的占位符会导致该条不发出、自动降级）
+          </p>
+        </div>
+        <div class="toolbar" style="margin-top:0.9rem;">
+          <button type="button" class="primary" id="btn-qa-save-config">保存配置</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>团队档案</h3>
+        <p class="card-lead">
+          按团队（通讯录部门）配销售负责人。回复客户时先认群的所属团队——<b>群主所在部门优先</b>，
+          群主拿不到就退到群内发言最多的员工——再用这个团队的信息渲染答案里的占位符。
+        </p>
+        <p class="muted" style="font-size:0.8rem;margin:0 0 0.7rem;">
+          只配到上级部门（如「业务中心」）就能覆盖它下面所有子部门；子部门单独配则覆盖上级。
+          团队档案里留空的字段沿用上面那套分公司默认档案。
+        </p>
+        <div class="toolbar toolbar--spread" style="margin-bottom:0.5rem;">
+          <span class="muted" style="font-size:0.8rem;">部门来自通讯录副本，每天 04:10 自动同步；新部门要等同步后才出现在下拉里。</span>
+          <button type="button" class="primary small" id="btn-qa-team-add">+ 新增团队档案</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>团队（部门）</th>
+                <th>姓名</th>
+                <th>电话</th>
+                <th>客服电话</th>
+                <th>微信</th>
+                <th>备注</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="qa-team-body">
+              <tr><td colspan="7" class="empty">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel-block">
+        <div class="toolbar toolbar--spread">
+          <h3 style="margin:0;">问答条目</h3>
+          <button type="button" class="primary small" id="btn-qa-add">+ 新增条目</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>标准问法</th>
+                <th>作用域</th>
+                <th>关键词</th>
+                <th title="同长度同作用域时，数值大的优先">优先级</th>
+                <th>状态</th>
+                <th title="真实触发命中次数">命中</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="qa-entry-body">
+              <tr><td colspan="7" class="empty">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>在线测试</h3>
+        <p class="card-lead">输入一句客户可能说的话，查看会命中哪一层、最终发什么。测试不会发送、不写日志。</p>
+        <div class="toolbar">
+          <input type="text" id="qa-test-input" placeholder="例如：多少钱 / 你们在哪 / 怎么找你们"
+                 style="flex:1;min-width:220px;" autocomplete="off">
+          <button type="button" class="primary" id="btn-qa-test">测试</button>
+        </div>
+        <div class="grid" style="margin-top:0.6rem;">
+          <div>
+            <label for="qa-test-room">按群测：客户群 ID（推荐，验证真实映射）</label>
+            <input type="text" id="qa-test-room" placeholder="例如 wrXXXXXX…；填了以群为准"
+                   autocomplete="off">
+          </div>
+          <div>
+            <label for="qa-test-team">按团队测（未填群 ID 时生效）</label>
+            <select id="qa-test-team">
+              <option value="">（不指定，用分公司默认档案）</option>
+            </select>
+          </div>
+        </div>
+        <div id="qa-test-result" class="muted">尚未测试。</div>
+      </div>
+
+      <div class="card">
+        <h3>历史超时补发（一次性）</h3>
+        <p class="card-lead">
+          把最近若干天里「客户发完最后一句、业务员一直没回」的群，补一条安抚话术。
+          只发给<b>已配团队档案</b>的群（与灰度门槛同口径），业务员已回复过的群自动排除。
+        </p>
+        <p class="muted" style="font-size:0.8rem;margin:0 0 0.7rem;">
+          补发任务单独有 12 小时有效期，不影响日常超时话术的 30 分钟限制。单个群最多补一条。
+          <b>先点「预览」看数量，确认无误再点「确认补发」。</b>
+        </p>
+        <div class="toolbar">
+          <label for="qa-backfill-days" style="margin:0;">回溯天数</label>
+          <input type="number" id="qa-backfill-days" value="15" min="1" max="90" style="width:90px;">
+          <button type="button" id="btn-qa-backfill-preview">预览（不发）</button>
+          <button type="button" class="danger" id="btn-qa-backfill-run">确认补发</button>
+        </div>
+        <div id="qa-backfill-result" class="muted" style="margin-top:0.6rem;">尚未预览。</div>
+      </div>
+
+      <div class="panel-block">
+        <h3 style="margin-top:0;">最近路由日志</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>分公司</th>
+                <th>层</th>
+                <th>客户问题</th>
+                <th>命中</th>
+                <th>最终内容</th>
+                <th>耗时</th>
+              </tr>
+            </thead>
+            <tbody id="qa-log-body">
+              <tr><td colspan="7" class="empty">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    </div><!-- /screen-workspace -->
+  </div><!-- /.wrap -->
+
+  <dialog id="dlg-edit-user">
+    <div class="dlg-body">
+      <h2>编辑账号</h2>
+      <input type="hidden" id="edit-user-id">
+      <div class="grid">
+        <div>
+          <label for="edit-user-display">显示名</label>
+          <input type="text" id="edit-user-display">
+        </div>
+        <div>
+          <label for="edit-user-role">角色</label>
+          <select id="edit-user-role">
+            <option value="SUPER_ADMIN">超级管理员</option>
+            <option value="BRANCH_USER">分公司用户</option>
+          </select>
+        </div>
+        <div class="span-all" id="edit-user-branch-wrap">
+          <label for="edit-user-branch-ids">关联分公司（可多选）</label>
+          <select id="edit-user-branch-ids" multiple size="4"></select>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="dlg-edit-user-cancel">取消</button>
+      <button type="button" class="primary" id="dlg-edit-user-save">保存</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-reset-pwd">
+    <div class="dlg-body">
+      <h2>重置密码</h2>
+      <input type="hidden" id="reset-pwd-id">
+      <p class="dlg-lead" id="reset-pwd-user"></p>
+      <div>
+        <label for="reset-pwd-value">新密码（≥6 位）</label>
+        <input type="password" id="reset-pwd-value" autocomplete="new-password">
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="dlg-reset-pwd-cancel">取消</button>
+      <button type="button" class="primary" id="dlg-reset-pwd-save">确认重置</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-branch">
+    <div class="dlg-body">
+      <h2 id="branch-dlg-title">新增分公司</h2>
+      <p class="dlg-lead">域名与 IP 均留空表示直连腾讯官方 API（如默认「示例甲公司」）。填写 IP 或域名后，经 Nginx 正向代理访问，腾讯 URL 不变（仍为 https://qyapi.weixin.qq.com）。</p>
+      <input type="hidden" id="branch-edit-id">
+      <div class="grid">
+        <div>
+          <label for="branch-name">主体公司名称</label>
+          <input type="text" id="branch-name" placeholder="例如：湖南分公司">
+        </div>
+        <div>
+          <label for="branch-domain">Nginx 域名（可选）</label>
+          <input type="text" id="branch-domain" placeholder="备选；优先使用 IP">
+        </div>
+        <div>
+          <label for="branch-ip">Nginx IP（优先）</label>
+          <input type="text" id="branch-ip" placeholder="如 192.0.2.10">
+        </div>
+        <div>
+          <label for="branch-port">Nginx 端口</label>
+          <input type="number" id="branch-port" value="8001" min="1" max="65535">
+        </div>
+        <div class="checkbox-row span-all" id="branch-enabled-row">
+          <input type="checkbox" id="branch-enabled" checked>
+          <label for="branch-enabled" class="checkbox-label-inline">启用</label>
+        </div>
+        <div class="span-all" id="branch-id-display-wrap" style="display:none;">
+          <label>主体 ID（只读）</label>
+          <p class="mono" id="branch-id-display"></p>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost danger" id="branch-dlg-delete" style="display:none;margin-right:auto;">删除主体</button>
+      <button type="button" class="ghost" id="branch-dlg-cancel">取消</button>
+      <button type="button" class="primary" id="branch-dlg-save">保存</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-qa-entry">
+    <div class="dlg-body">
+      <h2 id="qa-dlg-title">新增问答条目</h2>
+      <p class="dlg-lead">
+        关键词命中即按此答案回复。答案里可用
+        <span class="mono">{groupName}</span> <span class="mono">{salesName}</span>
+        <span class="mono">{salesPhone}</span> <span class="mono">{salesWechat}</span>
+        <span class="mono">{servicePhone}</span>
+        等占位符，发送时按<b>群所属团队的档案</b>注入（团队没配则用分公司默认档案）。
+      </p>
+      <input type="hidden" id="qa-edit-id">
+      <div class="grid">
+        <div>
+          <label for="qa-scope">作用域</label>
+          <select id="qa-scope">
+            <option value="CORPID">分公司级（仅当前分公司）</option>
+            <option value="BRANCH">租户级（本租户全部分公司）</option>
+            <option value="GLOBAL">全局级（跨租户，仅超管）</option>
+          </select>
+        </div>
+        <div>
+          <label for="qa-priority">优先级</label>
+          <input type="number" id="qa-priority" value="100" min="1" max="9999">
+        </div>
+        <div>
+          <label for="qa-category">分类（可选）</label>
+          <input type="text" id="qa-category" placeholder="报价 / 地址 / 流程">
+        </div>
+        <div>
+          <label for="qa-enabled">状态</label>
+          <select id="qa-enabled">
+            <option value="1">启用</option>
+            <option value="0">停用</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="qa-question">标准问法</label>
+        <input type="text" id="qa-question" placeholder="报价与收费方式">
+      </div>
+      <div>
+        <label for="qa-answer">答案正文</label>
+        <textarea id="qa-answer" rows="4" placeholder="您好，我们的收费标准是按案件类型区分，具体可以电话沟通。"></textarea>
+      </div>
+      <div>
+        <label for="qa-keywords">关键词（一行一个）</label>
+        <textarea id="qa-keywords" rows="5" placeholder="多少钱&#10;价格&#10;怎么收费&#10;收费标准"></textarea>
+      </div>
+      <div>
+        <label for="qa-excludes">排除词（逗号分隔；客户话里出现任一，则本条不生效）</label>
+        <input type="text" id="qa-excludes" placeholder="不是,不关心,太贵">
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="qa-dlg-cancel">取消</button>
+      <button type="button" class="primary" id="qa-dlg-save">保存</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-qa-team">
+    <div class="dlg-body">
+      <h2 id="qa-team-dlg-title">新增团队档案</h2>
+      <p class="dlg-lead">
+        选一个部门，填这个团队的销售负责人。答案里的
+        <span class="mono">{salesName}</span> <span class="mono">{salesPhone}</span>
+        <span class="mono">{salesWechat}</span> <span class="mono">{salesNote}</span>
+        <span class="mono">{servicePhone}</span>
+        优先取这里；留空的字段用分公司默认档案补。
+      </p>
+      <input type="hidden" id="qa-team-id">
+      <div>
+        <label for="qa-team-dept">团队（部门，含完整路径）</label>
+        <select id="qa-team-dept"></select>
+        <p class="field-hint">编辑时不能改部门；要换部门请删掉后重新新增。</p>
+      </div>
+      <div class="grid" style="margin-top:0.5rem;">
+        <div>
+          <label for="qa-team-name">销售负责人姓名</label>
+          <input type="text" id="qa-team-name" placeholder="如 张砚修">
+        </div>
+        <div>
+          <label for="qa-team-phone">联系电话</label>
+          <input type="text" id="qa-team-phone" placeholder="如 13800000000">
+        </div>
+        <div>
+          <label for="qa-team-service-phone">客服电话（{servicePhone}，可选）</label>
+          <input type="text" id="qa-team-service-phone" placeholder="如 400-xxx-xxxx；留空用分公司客服电话">
+        </div>
+        <div>
+          <label for="qa-team-wechat">微信号（可选）</label>
+          <input type="text" id="qa-team-wechat" placeholder="如 zhangyx_law">
+        </div>
+        <div>
+          <label for="qa-team-note">补充说明（可选）</label>
+          <input type="text" id="qa-team-note" placeholder="如 工作日 9:00-18:00">
+        </div>
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="qa-team-dlg-cancel">取消</button>
+      <button type="button" class="primary" id="qa-team-dlg-save">保存</button>
+    </div>
+  </dialog>
+
+      <dialog id="dlg-edit">
+    <div class="dlg-body">
+      <h2 id="edit-dlg-title">编辑企业配置</h2>
+      <p class="dlg-lead" id="edit-dlg-lead">按区块修改；会话存档 / 群信息 / PEM 留空即不覆盖原值。勾选「清除」可显式删掉已存秘钥或 PEM。</p>
+      <input type="hidden" id="edit-id">
+      <div>
+        <div class="form-section">
+          <div class="form-section-title">企业与应用</div>
+          <div class="grid">
+            <div>
+              <label for="edit-name">显示名称</label>
+              <input type="text" id="edit-name">
+            </div>
+            <div class="dev-only">
+              <label for="edit-corpid">企业 ID</label>
+              <input type="text" id="edit-corpid">
+            </div>
+            <div class="dev-only span-all">
+              <label for="edit-agent-id">自建应用 AgentId（可选，清空保存则移除）</label>
+              <input type="text" id="edit-agent-id" placeholder="与群信息秘钥同一应用" autocomplete="off">
+              <p class="field-hint">非秘钥；须与下文群信息 Secret 对应同一自建应用。</p>
+            </div>
+            <div class="dev-only span-all">
+              <label for="edit-group-jump-host">群跳转可信域名（可选，清空保存则回退 yml 映射）</label>
+              <input type="text" id="edit-group-jump-host" placeholder="例如：yijunlaw.cn" autocomplete="off">
+              <p class="field-hint">仅填域名，不加 https://；决定告警「点击进群」与日报榜单链接。保存即时生效，无需重启。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section dev-only">
+          <div class="form-section-title">存档与密钥</div>
+          <div class="grid">
+            <div class="span-all">
+              <label for="edit-digest-agent-id">播报专用应用 AgentId（每日总结用，清空保存则移除）</label>
+              <input type="text" id="edit-digest-agent-id" placeholder="每日总结播报专用自建应用的 AgentId" autocomplete="off">
+              <p class="field-hint" id="edit-digest-status"></p>
+            </div>
+            <div class="span-all">
+              <label for="edit-digest-secret">播报专用应用 Secret（留空不修改）</label>
+              <input type="password" id="edit-digest-secret" placeholder="不更换请留空" autocomplete="new-password">
+              <p class="field-hint">只发给本企业管理层；可见范围需覆盖收件人。</p>
+            </div>
+            <div class="span-all">
+              <p id="edit-session-archive-status" class="muted status-line"></p>
+              <label for="edit-session-archive-secret">会话存档秘钥（留空不修改）</label>
+              <input type="password" id="edit-session-archive-secret" placeholder="不更换请留空" autocomplete="new-password">
+              <p class="field-hint">接口不落明文。</p>
+            </div>
+            <div class="span-all">
+              <p id="edit-group-info-status" class="muted status-line"></p>
+              <label for="edit-group-info-secret">群信息秘钥（留空不修改）</label>
+              <input type="password" id="edit-group-info-secret" placeholder="客户联系等；不更换请留空" autocomplete="new-password">
+              <div class="checkbox-row" style="margin-top:0.4rem;">
+                <input type="checkbox" id="edit-clear-group-info-secret">
+                <label for="edit-clear-group-info-secret" class="checkbox-label-inline">清除已保存的群信息秘钥</label>
+              </div>
+            </div>
+            <div class="span-all">
+              <p id="edit-pem-status" class="muted status-line"></p>
+              <label for="edit-private-key-pem">RSA 解密私钥 PEM（留空不修改）</label>
+              <textarea id="edit-private-key-pem" class="pem-area" spellcheck="false" wrap="off" placeholder="不更换请留空；更换请粘贴完整 PEM"></textarea>
+              <div class="checkbox-row" style="margin-top:0.4rem;">
+                <input type="checkbox" id="edit-clear-private-key-pem">
+                <label for="edit-clear-private-key-pem" class="checkbox-label-inline">清除本企业 PEM（解密走全局私钥文件）</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">消息类型与接收人</div>
+          <div id="edit-msgtype-box" class="grid" style="margin-bottom:10px;">
+            <div class="span-all" id="edit-msgtype-options"></div>
+            <div class="span-all" id="edit-msgtype-none" style="display:none;color:var(--muted,#94a3b8);font-size:.82rem;">该企业尚未在「开发配置」里配置任何消息应用凭据，无可配类型。</div>
+          </div>
+          <div class="grid">
+            <div data-msgtype="ALERT">
+              <label for="edit-reply-timeout-minutes">客户群超时未跟（分钟）</label>
+              <input type="number" id="edit-reply-timeout-minutes" min="1" max="525600">
+              <p class="field-hint">对客户末条消息后无员工跟进发应用提醒。</p>
+            </div>
+            <div class="checkbox-row span-all" data-msgtype="ALERT">
+              <input type="checkbox" id="edit-reply-timeout-notify-enabled" checked>
+              <label for="edit-reply-timeout-notify-enabled" class="checkbox-label-inline">开启「客户群超时未跟」应用消息通知</label>
+              <p class="field-hint">关闭后仍按会话维护 SLA，但不发应用消息；敏感词告警不受影响。</p>
+            </div>
+            <div class="span-all" data-msgtype="ALERT">
+              <label for="edit-notify-user-ids">通知人员 userid（预警接收人）</label>
+              <textarea id="edit-notify-user-ids" class="pem-area notify-textarea" spellcheck="false" wrap="off"></textarea>
+              <p class="field-hint">每行一个，或逗号 / 分号分隔。</p>
+            </div>
+            <div class="span-all" data-msgtype="DAILY">
+              <label for="edit-daily-userids">日报接收人 userid</label>
+              <textarea id="edit-daily-userids" class="pem-area notify-textarea" spellcheck="false" wrap="off" placeholder="每行一个管理层 userid"></textarea>
+              <p class="field-hint">该企业每日总结发给这些人；每行一个，自动去重。</p>
+            </div>
+            <div class="span-all">
+              <div class="form-section-title" style="font-size:0.92rem;">销售负责人联系方式（问答库占位符取值来源：分公司默认值）</div>
+            </div>
+            <div>
+              <label for="edit-sales-name">销售负责人</label>
+              <input type="text" id="edit-sales-name" placeholder="张经理">
+            </div>
+            <div>
+              <label for="edit-sales-phone">联系电话</label>
+              <input type="text" id="edit-sales-phone" placeholder="138xxxxxxxx">
+            </div>
+            <div>
+              <label for="edit-sales-service-phone">客服电话（{servicePhone}，可选）</label>
+              <input type="text" id="edit-sales-service-phone" placeholder="如 400-xxx-xxxx；团队留空时用这个">
+            </div>
+            <div>
+              <label for="edit-sales-wechat">微信号（可选）</label>
+              <input type="text" id="edit-sales-wechat" placeholder="同手机号可留空">
+            </div>
+            <div>
+              <label for="edit-sales-note">补充说明（可选）</label>
+              <input type="text" id="edit-sales-note" placeholder="工作日 9:00-18:00">
+            </div>
+            <div class="span-all">
+              <p class="field-hint">
+                这里填的是本分公司的<b>默认值</b>。问答库「团队档案」里配了对应团队的，以团队为准；团队里留空的字段再用这里的值补。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section dev-only">
+          <div class="form-section-title">拉取与启用</div>
+          <div class="grid">
+            <div>
+              <label for="edit-timeout">存档拉取超时（秒）</label>
+              <input type="number" id="edit-timeout" min="1">
+            </div>
+            <div>
+              <label for="edit-limit">单次拉取条数</label>
+              <input type="number" id="edit-limit" min="1" max="1000">
+            </div>
+            <div class="checkbox-row span-all">
+              <input type="checkbox" id="edit-enabled">
+              <label for="edit-enabled" class="checkbox-label-inline">启用本企业存档任务</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="dlg-edit-cancel">取消</button>
+      <button type="button" class="primary" id="dlg-edit-save">保存</button>
+    </div>
+  </dialog>
+
+  <script>
+    const API_ORIGIN_STORAGE_KEY = 'weworkAdminApiOrigin';
+
+    /**
+     * 非 Spring Boot 同源打开时（IDEA 内置预览 :63342、本地静态服务器等），必须把请求发到真实后端。
+     */
+    function resolveApiOrigin() {
+      const metaEl = document.querySelector('meta[name="wework-api-origin"]');
+      const fromMeta = metaEl?.getAttribute('content')?.trim();
+      if (fromMeta) {
+        return fromMeta.replace(/\/+$/, '');
+      }
+      try {
+        const saved = sessionStorage.getItem(API_ORIGIN_STORAGE_KEY)?.trim();
+        if (saved) {
+          return saved.replace(/\/+$/, '');
+        }
+      } catch (_) { /* ignore */ }
+
+      const port = location.port;
+      const proto = location.protocol;
+
+      if (proto === 'file:') {
+        return 'http://localhost:8866';
+      }
+      // JetBrains IDE 内置静态预览常用端口（页面与后端不同源）
+      if (port === '63342' || port === '63343' || port === '63344') {
+        return 'http://localhost:8866';
+      }
+      return '';
+    }
+
+    let API_ORIGIN = resolveApiOrigin();
+
+    function apiUrl(path) {
+      if (!path.startsWith('/')) {
+        path = '/' + path;
+      }
+      return API_ORIGIN + path;
+    }
+
+    const API = {
+      branchList: () => apiUrl('/api/branches/list'),
+      branchGet: (id) => apiUrl('/api/branches/' + encodeURIComponent(id)),
+      branchAdd: () => apiUrl('/api/branches/add'),
+      branchPut: (id) => apiUrl('/api/branches/' + encodeURIComponent(id)),
+      branchDel: (id) => apiUrl('/api/branches/' + encodeURIComponent(id)),
+      authLogin: () => apiUrl('/api/auth/login'),
+      authLogout: () => apiUrl('/api/auth/logout'),
+      authMe: () => apiUrl('/api/auth/me'),
+      authUsers: () => apiUrl('/api/auth/users'),
+      authUserAdd: () => apiUrl('/api/auth/users'),
+      authUserUpdate: (id) => apiUrl('/api/auth/users/' + encodeURIComponent(id)),
+      authUserResetPwd: (id) => apiUrl('/api/auth/users/' + encodeURIComponent(id) + '/password'),
+      authUserEnable: (id, enabled) => apiUrl('/api/auth/users/' + encodeURIComponent(id) + '/enable?enabled=' + (enabled ? 'true' : 'false')),
+      authUserDel: (id) => apiUrl('/api/auth/users/' + encodeURIComponent(id)),
+      cfgList: (branchId) => {
+        let u = apiUrl('/api/wework/config/list');
+        if (branchId) u += '?branchId=' + encodeURIComponent(branchId);
+        return u;
+      },
+      cfgStats: (branchId) => {
+        let u = apiUrl('/api/wework/config/stats');
+        if (branchId) u += '?branchId=' + encodeURIComponent(branchId);
+        return u;
+      },
+      cfgAdd: () => apiUrl('/api/wework/config/add'),
+      cfgPut: (id) => apiUrl('/api/wework/config/' + encodeURIComponent(id)),
+      cfgOpsPut: (id) => apiUrl('/api/wework/config/' + encodeURIComponent(id) + '/ops'),
+      cfgDel: (id) => apiUrl('/api/wework/config/' + encodeURIComponent(id)),
+      cfgToggle: (id, enabled) =>
+        apiUrl('/api/wework/config/' + encodeURIComponent(id) + '/toggle?enabled=' + (enabled ? 'true' : 'false')),
+      qaEntries: (p) => {
+        const q = new URLSearchParams();
+        if (p && p.corpid) q.set('corpid', p.corpid);
+        if (p && p.scope) q.set('scope', p.scope);
+        if (p && p.keyword) q.set('keyword', p.keyword);
+        q.set('page', String((p && p.page) || 1));
+        q.set('size', String((p && p.size) || 100));
+        return apiUrl('/api/qa/entries?' + q.toString());
+      },
+      qaEntryAdd: () => apiUrl('/api/qa/entries'),
+      qaEntryPut: (id) => apiUrl('/api/qa/entries/' + encodeURIComponent(id)),
+      qaEntryDel: (id) => apiUrl('/api/qa/entries/' + encodeURIComponent(id)),
+      qaEntryToggle: (id, enabled) =>
+        apiUrl('/api/qa/entries/' + encodeURIComponent(id) + '/toggle?enabled=' + (enabled ? 'true' : 'false')),
+      qaTest: () => apiUrl('/api/qa/entries/test'),
+      qaConfig: (corpid) => apiUrl('/api/qa/config?corpid=' + encodeURIComponent(corpid)),
+      qaConfigPut: () => apiUrl('/api/qa/config'),
+      qaTeamProfiles: (corpid) => apiUrl('/api/qa/team-profiles?corpid=' + encodeURIComponent(corpid)),
+      qaTeamProfileSave: () => apiUrl('/api/qa/team-profiles'),
+      qaTeamProfileDel: (id) => apiUrl('/api/qa/team-profiles/' + encodeURIComponent(id)),
+      qaBackfill: (corpid, days, dryRun) => {
+        const q = new URLSearchParams();
+        q.set('corpid', corpid);
+        q.set('days', String(days));
+        q.set('dryRun', dryRun ? 'true' : 'false');
+        return apiUrl('/api/qa/backfill?' + q.toString());
+      },
+      qaLogs: (p) => {
+        const q = new URLSearchParams();
+        if (p && p.corpid) q.set('corpid', p.corpid);
+        q.set('page', '1');
+        q.set('size', String((p && p.size) || 20));
+        return apiUrl('/api/qa/logs?' + q.toString());
+      },
+      swList: () => apiUrl('/api/wework/sensitive-words/list'),
+      swConf: () => apiUrl('/api/wework/sensitive-words/config'),
+      swBatchAdd: () => apiUrl('/api/wework/sensitive-words/batch-add'),
+      swDel: () => apiUrl('/api/wework/sensitive-words/delete'),
+      swBatchDel: () => apiUrl('/api/wework/sensitive-words/remove-batch'),
+      swClear: () => apiUrl('/api/wework/sensitive-words/clear'),
+      archiveMessages: (p) => {
+        const q = new URLSearchParams();
+        if (p.corpidKey) q.set('corpidKey', p.corpidKey);
+        if (p.roomid) q.set('roomid', p.roomid);
+        if (p.groupName) q.set('groupName', p.groupName);
+        if (p.keyword) q.set('keyword', p.keyword);
+        if (p.startDate) q.set('startDate', p.startDate);
+        if (p.endDate) q.set('endDate', p.endDate);
+        if (p.page) q.set('page', String(p.page));
+        if (p.pageSize) q.set('pageSize', String(p.pageSize));
+        if (currentBranchId) q.set('branchId', currentBranchId);
+        const s = q.toString();
+        return apiUrl('/api/archive/messages' + (s ? '?' + s : ''));
+      },
+      gmGroups: (p) => {
+        const q = new URLSearchParams();
+        if (p.corpidKey) q.set('corpidKey', p.corpidKey);
+        if (p.name) q.set('name', p.name);
+        if (p.owner) q.set('owner', p.owner);
+        if (p.createStart) q.set('createStart', p.createStart);
+        if (p.createEnd) q.set('createEnd', p.createEnd);
+        if (p.page) q.set('page', String(p.page));
+        if (p.pageSize) q.set('pageSize', String(p.pageSize));
+        if (p.branchId) q.set('branchId', p.branchId);
+        const s = q.toString();
+        return apiUrl('/api/group-monitor/groups' + (s ? '?' + s : ''));
+      },
+      gmStats: (branchId) => {
+        let u = apiUrl('/api/group-monitor/stats');
+        if (branchId) u += '?branchId=' + encodeURIComponent(branchId);
+        return u;
+      },
+      gmMembers: (chatId) => apiUrl('/api/group-monitor/groups/' + encodeURIComponent(chatId) + '/members'),
+      gmAccountGroups: (userId) => apiUrl('/api/group-monitor/accounts/' + encodeURIComponent(userId) + '/groups'),
+      gmScan: () => apiUrl('/api/group-monitor/scan'),
+      nrQuery: (p) => {
+        const q = new URLSearchParams();
+        if (p.corpid) q.set('corpid', p.corpid);
+        if (p.recordType) q.set('recordType', p.recordType);
+        if (p.replied) q.set('replied', p.replied);
+        if (p.keyword) q.set('keyword', p.keyword);
+        if (p.startDate) q.set('startDate', p.startDate);
+        if (p.endDate) q.set('endDate', p.endDate);
+        if (currentBranchId) q.set('branchId', currentBranchId);
+        q.set('page', String(p.page || 1));
+        q.set('pageSize', String(p.pageSize || 20));
+        return apiUrl('/api/notify-records?' + q.toString());
+      },
+      nrExport: (p) => {
+        const q = new URLSearchParams();
+        if (p.corpid) q.set('corpid', p.corpid);
+        if (p.recordType) q.set('recordType', p.recordType);
+        if (p.replied) q.set('replied', p.replied);
+        if (p.keyword) q.set('keyword', p.keyword);
+        if (p.startDate) q.set('startDate', p.startDate);
+        if (p.endDate) q.set('endDate', p.endDate);
+        if (currentBranchId) q.set('branchId', currentBranchId);
+        q.set('maxRows', '10000');
+        return apiUrl('/api/notify-records/export?' + q.toString());
+      },
+      nrGroupStats: (p) => {
+        const q = new URLSearchParams();
+        if (p.corpid) q.set('corpid', p.corpid);
+        if (p.recordType) q.set('recordType', p.recordType);
+        if (p.replied) q.set('replied', p.replied);
+        if (p.keyword) q.set('keyword', p.keyword);
+        if (p.startDate) q.set('startDate', p.startDate);
+        if (p.endDate) q.set('endDate', p.endDate);
+        if (currentBranchId) q.set('branchId', currentBranchId);
+        return apiUrl('/api/notify-records/group-stats?' + q.toString());
+      },
+      nrGroupStatsExport: (p) => {
+        const q = new URLSearchParams();
+        if (p.corpid) q.set('corpid', p.corpid);
+        if (p.recordType) q.set('recordType', p.recordType);
+        if (p.replied) q.set('replied', p.replied);
+        if (p.keyword) q.set('keyword', p.keyword);
+        if (p.startDate) q.set('startDate', p.startDate);
+        if (p.endDate) q.set('endDate', p.endDate);
+        if (currentBranchId) q.set('branchId', currentBranchId);
+        return apiUrl('/api/notify-records/group-stats/export?' + q.toString());
+      },
+      archiveExport: (p) => {
+        const q = new URLSearchParams();
+        if (p.corpidKey) q.set('corpidKey', p.corpidKey);
+        if (p.roomid) q.set('roomid', p.roomid);
+        if (p.groupName) q.set('groupName', p.groupName);
+        if (p.keyword) q.set('keyword', p.keyword);
+        if (p.startDate) q.set('startDate', p.startDate);
+        if (p.endDate) q.set('endDate', p.endDate);
+        if (p.maxRows) q.set('maxRows', String(p.maxRows));
+        if (currentBranchId) q.set('branchId', currentBranchId);
+        const s = q.toString();
+        return apiUrl('/api/archive/export' + (s ? '?' + s : ''));
+      },
+    };
+
+    /* ========== 登录鉴权 ========== */
+    const AUTH_TOKEN_KEY = 'fzh_auth_token';
+    let currentUser = null;
+
+    function getToken() { return localStorage.getItem(AUTH_TOKEN_KEY); }
+    function setToken(t) { if (t) localStorage.setItem(AUTH_TOKEN_KEY, t); else localStorage.removeItem(AUTH_TOKEN_KEY); }
+    function clearToken() { localStorage.removeItem(AUTH_TOKEN_KEY); currentUser = null; }
+    function isSuperAdmin() { return !!(currentUser && currentUser.role === 'SUPER_ADMIN'); }
+
+    function withAuthHeaders(opts) {
+      const h = { 'Content-Type': 'application/json', ...((opts && opts.headers) || {}) };
+      const t = getToken();
+      if (t) h['Authorization'] = 'Bearer ' + t;
+      return h;
+    }
+
+    function setVisible(el, visible) {
+      if (!el) return;
+      el.hidden = !visible;
+      el.style.display = visible ? '' : 'none';
+    }
+
+    function showLogin() {
+      const ov = document.getElementById('login-overlay');
+      if (ov) ov.classList.add('show');
+      const err = document.getElementById('login-error');
+      if (err) err.textContent = '';
+      renderUserBar();
+    }
+
+    function hideLogin() {
+      const ov = document.getElementById('login-overlay');
+      if (ov) ov.classList.remove('show');
+    }
+
+    function onUnauthorized() {
+      clearToken();
+      showLogin();
+    }
+
+    async function fetchMe() {
+      const t = getToken();
+      if (!t) return null;
+      try {
+        const res = await fetch(API.authMe(), { headers: { 'Authorization': 'Bearer ' + t } });
+        if (!res.ok) return null;
+        const body = await readJson(res);
+        return (body && body.data) ? body.data : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function renderUserBar() {
+      const bar = document.getElementById('user-bar');
+      if (!bar) return;
+      if (!currentUser) { setVisible(bar, false); return; }
+      setVisible(bar, true);
+      document.getElementById('user-name').textContent = currentUser.displayName || currentUser.username;
+      const roleEl = document.getElementById('user-role');
+      if (isSuperAdmin()) { roleEl.textContent = '超级管理员'; roleEl.className = 'role-badge super'; }
+      else { roleEl.textContent = '分公司用户'; roleEl.className = 'role-badge branch'; }
+      // 角色相关按钮可见性：仅超级管理员可见
+      setVisible(document.getElementById('btn-mode-dev'), isSuperAdmin());
+      setVisible(document.getElementById('tab-qa'), isSuperAdmin());
+      setVisible(document.getElementById('btn-add-branch'), isSuperAdmin());
+      setVisible(document.getElementById('form-add-config'), isSuperAdmin());
+    }
+
+    async function doLogin(username, password) {
+      const res = await fetch(API.authLogin(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const body = await readJson(res);
+      if (!res.ok || !body || !body.data || !body.data.token) {
+        throw new Error((body && body.message) || '登录失败');
+      }
+      setToken(body.data.token);
+      // 后端返回的 data 即用户对象（role/displayName/username 等字段平铺），没有嵌套的 user 字段
+      currentUser = body.data || null;
+      hideLogin();
+      renderUserBar();
+      await loadBranches();
+    }
+
+    async function bootAuth() {
+      const me = await fetchMe();
+      if (me) {
+        currentUser = me;
+        renderUserBar();
+        await loadBranches();
+        return;
+      }
+      showLogin();
+    }
+
+    // 登录框 DOM（#login-form）位于本脚本之后的文档末尾，必须等 DOM 解析完再绑定 submit。
+    // 否则 getElementById('login-form') 为 null，点击登录会走浏览器原生表单提交导致页面刷新重载，
+    // 登录请求从未发出、登录框反复弹出（表现为"输入账号密码后框不消失"）。
+    function bindLoginForm() {
+      const formEl = document.getElementById('login-form');
+      if (!formEl) { return; }
+      formEl.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const u = document.getElementById('login-username').value.trim();
+        const p = document.getElementById('login-password').value;
+        const errEl = document.getElementById('login-error');
+        const btn = document.getElementById('login-submit');
+        if (!u || !p) { if (errEl) errEl.textContent = '请输入账号和密码'; return; }
+        if (btn) { btn.disabled = true; btn.textContent = '登录中…'; }
+        try {
+          await doLogin(u, p);
+        } catch (e) {
+          if (errEl) errEl.textContent = (e && e.message) || '登录失败';
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = '登录'; }
+        }
+      });
+    }
+
+    document.getElementById('btn-logout')?.addEventListener('click', async () => {
+      try { await fetch(API.authLogout(), { method: 'POST', headers: withAuthHeaders({}) }); } catch (_) { /* ignore */ }
+      clearToken();
+      showLogin();
+    });
+
+    (function initApiBanner() {
+      const banner = document.getElementById('api-banner');
+      const input = document.getElementById('api-origin-input');
+      const btn = document.getElementById('api-origin-apply');
+      if (!banner || !input || !btn) {
+        return;
+      }
+      input.value = API_ORIGIN || 'http://localhost:8866';
+      const needsBanner =
+        API_ORIGIN !== '' ||
+        location.port === '63342' ||
+        location.port === '63343' ||
+        location.port === '63344' ||
+        location.protocol === 'file:';
+      if (needsBanner) {
+        banner.classList.add('visible');
+      }
+      btn.addEventListener('click', () => {
+        let v = input.value.trim().replace(/\/+$/, '');
+        if (!v) {
+          toast('请填写后端地址，例如 http://localhost:8866', false);
+          return;
+        }
+        try {
+          new URL(v);
+        } catch {
+          toast('地址格式不正确（需含协议，如 http://localhost:8866）', false);
+          return;
+        }
+        try {
+          sessionStorage.setItem(API_ORIGIN_STORAGE_KEY, v);
+        } catch (_) { /* ignore */ }
+        location.reload();
+      });
+    })();
+
+    let configUiMode = 'ops';
+
+    function isDevConfigMode() {
+      return configUiMode === 'dev';
+    }
+
+    function applyConfigUiMode(mode) {
+      const btnOps = document.getElementById('btn-mode-ops');
+      const btnDev = document.getElementById('btn-mode-dev');
+      if (!btnOps || !btnDev) {
+        return;
+      }
+      configUiMode = mode;
+      document.body.classList.toggle('config-ui-mode-ops', mode === 'ops');
+      document.body.classList.toggle('config-ui-mode-dev', mode === 'dev');
+      btnOps.classList.toggle('primary', mode === 'ops');
+      btnOps.classList.toggle('ghost', mode !== 'ops');
+      btnOps.setAttribute('aria-pressed', mode === 'ops' ? 'true' : 'false');
+      btnDev.classList.toggle('primary', mode === 'dev');
+      btnDev.classList.toggle('ghost', mode !== 'dev');
+      btnDev.setAttribute('aria-pressed', mode === 'dev' ? 'true' : 'false');
+    }
+
+    document.getElementById('btn-mode-ops')?.addEventListener('click', () => applyConfigUiMode('ops'));
+
+    document.getElementById('btn-mode-dev')?.addEventListener('click', () => {
+      if (!isSuperAdmin()) {
+        toast('仅超级管理员可进入开发配置', false);
+        return;
+      }
+      applyConfigUiMode('dev');
+      applyDevSubMode('config');
+    });
+
+    /* ===== 开发配置子 Tab + 账号维护 ===== */
+    let devSubMode = 'config';
+    let userCache = [];
+
+    function applyDevSubMode(mode) {
+      devSubMode = mode;
+      document.body.classList.toggle('dev-submode-config', mode === 'config');
+      document.body.classList.toggle('dev-submode-accounts', mode === 'accounts');
+      const b1 = document.getElementById('btn-dev-tab-config');
+      const b2 = document.getElementById('btn-dev-tab-accounts');
+      b1.classList.toggle('primary', mode === 'config');
+      b1.classList.toggle('ghost', mode !== 'config');
+      b1.setAttribute('aria-pressed', mode === 'config' ? 'true' : 'false');
+      b2.classList.toggle('primary', mode === 'accounts');
+      b2.classList.toggle('ghost', mode !== 'accounts');
+      b2.setAttribute('aria-pressed', mode === 'accounts' ? 'true' : 'false');
+      if (mode === 'accounts') { loadBranchOptions(); loadUsers(); }
+    }
+    document.getElementById('btn-dev-tab-config')?.addEventListener('click', () => applyDevSubMode('config'));
+    document.getElementById('btn-dev-tab-accounts')?.addEventListener('click', () => applyDevSubMode('accounts'));
+
+    async function loadBranchOptions() {
+      try {
+        const data = await apiCfg(API.branchList());
+        const branches = data.data || [];
+        const opts = branches.map(b => '<option value="' + escapeAttr(b.id) + '">' + escapeHtml(b.name || b.id) + '</option>').join('');
+        const a = document.getElementById('add-user-branch-ids');
+        const e = document.getElementById('edit-user-branch-ids');
+        if (a) a.innerHTML = opts;
+        if (e) e.innerHTML = opts;
+      } catch (e) { /* 分支列表失败不影响账号功能 */ }
+    }
+
+    function branchLabel(ids) {
+      if (!ids || !ids.length) return '—';
+      return ids.join(', ');
+    }
+
+    function userRowHtml(u) {
+      const roleLabel = u.role === 'SUPER_ADMIN' ? '超级管理员' : (u.role === 'BRANCH_USER' ? '分公司用户' : escapeHtml(u.role || ''));
+      const status = u.enabled
+        ? '<span class="badge-enable">启用</span>'
+        : '<span class="badge-disable">禁用</span>';
+      const acts = [];
+      acts.push('<button type="button" class="ghost small" data-act="toggle" data-id="' + escapeAttr(u.id) + '" data-enabled="' + u.enabled + '">' + (u.enabled ? '禁用' : '启用') + '</button>');
+      acts.push('<button type="button" class="ghost small" data-act="reset" data-id="' + escapeAttr(u.id) + '" data-username="' + escapeAttr(u.username) + '">重置密码</button>');
+      acts.push('<button type="button" class="ghost small" data-act="edit" data-id="' + escapeAttr(u.id) + '">编辑</button>');
+      acts.push('<button type="button" class="ghost small danger" data-act="del" data-id="' + escapeAttr(u.id) + '" data-username="' + escapeAttr(u.username) + '">删除</button>');
+      return '<tr>' +
+        '<td class="mono">' + escapeHtml(u.username || '') + '</td>' +
+        '<td>' + escapeHtml(u.displayName || '') + '</td>' +
+        '<td class="role-tag">' + roleLabel + '</td>' +
+        '<td class="mono">' + escapeHtml(branchLabel(u.branchIds)) + '</td>' +
+        '<td>' + status + '</td>' +
+        '<td class="mono">' + escapeHtml(fmtTime(u.updateTime)) + '</td>' +
+        '<td><div class="user-actions">' + acts.join('') + '</div></td>' +
+      '</tr>';
+    }
+
+    async function loadUsers() {
+      const tbody = document.getElementById('user-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">加载中…</td></tr>';
+      try {
+        const data = await apiCfg(API.authUsers());
+        const list = data.data || [];
+        userCache = list;
+        if (!list.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无账号</td></tr>'; return; }
+        tbody.innerHTML = list.map(userRowHtml).join('');
+      } catch (e) { tbody.innerHTML = '<tr><td colspan="7" class="empty err">加载失败：' + escapeHtml(e.message) + '</td></tr>'; }
+    }
+
+    document.getElementById('btn-refresh-users')?.addEventListener('click', loadUsers);
+
+    function syncBranchWrap(role, wrapId) {
+      const wrap = document.getElementById(wrapId);
+      if (wrap) wrap.style.display = role === 'BRANCH_USER' ? '' : 'none';
+    }
+    document.getElementById('add-user-role')?.addEventListener('change', (e) => syncBranchWrap(e.target.value, 'add-user-branch-wrap'));
+    document.getElementById('edit-user-role')?.addEventListener('change', (e) => syncBranchWrap(e.target.value, 'edit-user-branch-wrap'));
+
+    document.getElementById('form-add-user')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const username = document.getElementById('add-user-username').value.trim();
+      const displayName = document.getElementById('add-user-display').value.trim();
+      const password = document.getElementById('add-user-password').value;
+      const role = document.getElementById('add-user-role').value;
+      const branchSel = document.getElementById('add-user-branch-ids');
+      const branchIds = role === 'BRANCH_USER' ? Array.from(branchSel.selectedOptions).map(o => o.value) : [];
+      if (!username) { toast('用户名不能为空', false); return; }
+      if (!password || password.length < 6) { toast('密码至少 6 位', false); return; }
+      if (role === 'BRANCH_USER' && branchIds.length === 0) { toast('分公司用户需至少选择一个分公司', false); return; }
+      try {
+        await apiCfg(API.authUserAdd(), { method: 'POST', body: JSON.stringify({ username, displayName, password, role, branchIds }) });
+        toast('账号创建成功');
+        ev.target.reset();
+        loadUsers();
+      } catch (e) { toast(e.message, false); }
+    });
+
+    document.getElementById('user-table-body')?.addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button[data-act]');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const act = btn.dataset.act;
+      try {
+        if (act === 'toggle') {
+          const enabled = btn.dataset.enabled !== 'true';
+          await apiCfg(API.authUserEnable(id, enabled), { method: 'PUT' });
+          toast(enabled ? '已启用' : '已禁用');
+          loadUsers();
+        } else if (act === 'reset') {
+          document.getElementById('reset-pwd-user').textContent = '账号：' + (btn.dataset.username || id);
+          document.getElementById('reset-pwd-id').value = id;
+          document.getElementById('reset-pwd-value').value = '';
+          document.getElementById('dlg-reset-pwd').showModal();
+        } else if (act === 'edit') {
+          const u = (userCache || []).find(x => x.id === id);
+          if (!u) { toast('未找到该账号', false); return; }
+          document.getElementById('edit-user-id').value = u.id;
+          document.getElementById('edit-user-display').value = u.displayName || '';
+          document.getElementById('edit-user-role').value = u.role || 'BRANCH_USER';
+          syncBranchWrap(u.role, 'edit-user-branch-wrap');
+          const sel = document.getElementById('edit-user-branch-ids');
+          Array.from(sel.options).forEach(o => { o.selected = (u.branchIds || []).includes(o.value); });
+          document.getElementById('dlg-edit-user').showModal();
+        } else if (act === 'del') {
+          if (!confirm('确认删除账号「' + (btn.dataset.username || id) + '」？此操作不可恢复。')) return;
+          await apiCfg(API.authUserDel(id), { method: 'DELETE' });
+          toast('已删除');
+          loadUsers();
+        }
+      } catch (e) { toast(e.message, false); }
+    });
+
+    document.getElementById('dlg-edit-user-cancel')?.addEventListener('click', () => document.getElementById('dlg-edit-user').close());
+    document.getElementById('dlg-edit-user-save')?.addEventListener('click', async () => {
+      const id = document.getElementById('edit-user-id').value;
+      const displayName = document.getElementById('edit-user-display').value.trim();
+      const role = document.getElementById('edit-user-role').value;
+      const sel = document.getElementById('edit-user-branch-ids');
+      const branchIds = role === 'BRANCH_USER' ? Array.from(sel.selectedOptions).map(o => o.value) : [];
+      if (role === 'BRANCH_USER' && branchIds.length === 0) { toast('分公司用户需至少选择一个分公司', false); return; }
+      try {
+        await apiCfg(API.authUserUpdate(id), { method: 'PUT', body: JSON.stringify({ displayName, role, branchIds }) });
+        toast('已保存');
+        document.getElementById('dlg-edit-user').close();
+        loadUsers();
+      } catch (e) { toast(e.message, false); }
+    });
+
+    document.getElementById('dlg-reset-pwd-cancel')?.addEventListener('click', () => document.getElementById('dlg-reset-pwd').close());
+    document.getElementById('dlg-reset-pwd-save')?.addEventListener('click', async () => {
+      const id = document.getElementById('reset-pwd-id').value;
+      const pwd = document.getElementById('reset-pwd-value').value;
+      if (!pwd || pwd.length < 6) { toast('密码至少 6 位', false); return; }
+      try {
+        await apiCfg(API.authUserResetPwd(id), { method: 'PUT', body: JSON.stringify({ password: pwd }) });
+        toast('密码已重置');
+        document.getElementById('dlg-reset-pwd').close();
+      } catch (e) { toast(e.message, false); }
+    });
+
+    function toast(msg, ok = true) {
+      const el = document.createElement('div');
+      el.className = 'toast ' + (ok ? 'ok' : 'err');
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    async function readJson(res) {
+      const text = await res.text();
+      try {
+        return text ? JSON.parse(text) : {};
+      } catch {
+        const html404 =
+          res.status === 404 && /^\s*<!DOCTYPE\s+html/i.test(text.trim());
+        const hint = html404
+          ? '（常见于页面跑在 IDEA/WebStorm 预览 (:63342) 等静态地址：请在顶部横幅填写 Spring Boot 地址如 http://localhost:8866，或直接用浏览器打开 Spring Boot 提供的欢迎页。）'
+          : '';
+        throw new Error('接口返回非 JSON' + hint + ' → ' + text.slice(0, 140));
+      }
+    }
+
+    /** 企业微信接口返回带 code；敏感词接口同理 */
+    async function apiCfg(url, opts = {}) {
+      const res = await fetch(url, { ...opts, headers: withAuthHeaders(opts) });
+      if (res.status === 401) { onUnauthorized(); throw new Error('登录已过期，请重新登录'); }
+      const body = await readJson(res);
+      if (body.code !== undefined && body.code !== 0) {
+        throw new Error(body.message || '请求失败');
+      }
+      if (!res.ok && body.code === undefined) {
+        throw new Error(body.message || ('HTTP ' + res.status));
+      }
+      return body;
+    }
+
+    async function apiSw(url, opts = {}) {
+      const res = await fetch(url, { ...opts, headers: withAuthHeaders(opts) });
+      if (res.status === 401) { onUnauthorized(); throw new Error('登录已过期，请重新登录'); }
+      const body = await readJson(res);
+      if (body.code !== undefined && body.code !== 0) {
+        throw new Error(body.message || '请求失败');
+      }
+      return body;
+    }
+
+    // 导出 Excel：用 fetch 带 Authorization header 拉取二进制，再触发下载。
+    // window.open 是浏览器导航请求、带不了自定义 header，会被鉴权拦截返回 401。
+    async function downloadExport(url) {
+      try {
+        const res = await fetch(url, { headers: withAuthHeaders() });
+        if (res.status === 401) { onUnauthorized(); toast('登录已过期，请重新登录', false); return; }
+        if (!res.ok) { toast('导出失败（HTTP ' + res.status + '）', false); return; }
+        const ct = res.headers.get('Content-Type') || '';
+        if (ct.indexOf('json') >= 0) {
+          const body = await res.json();
+          toast((body && body.message) || '导出失败', false);
+          return;
+        }
+        const blob = await res.blob();
+        let fileName = 'export.xlsx';
+        const cd = res.headers.get('Content-Disposition') || '';
+        const m = cd.match(/filename\*=UTF-8''([^;]+)/i);
+        if (m) {
+          try { fileName = decodeURIComponent(m[1]); } catch (e) { fileName = m[1]; }
+        }
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(href);
+        toast('已导出：' + fileName);
+      } catch (e) {
+        toast('导出失败：' + (e.message || e), false);
+      }
+    }
+
+    function fmtTime(v) {
+      if (v == null) return '—';
+      if (typeof v === 'string') return v.replace('T', ' ').slice(0, 19);
+      if (Array.isArray(v) && v.length >= 6) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return v[0] + '-' + pad(v[1]) + '-' + pad(v[2]) + ' ' + pad(v[3]) + ':' + pad(v[4]) + ':' + pad(Math.floor(v[5]));
+      }
+      return String(v);
+    }
+
+    let currentBranchId = null;
+    let currentBranchName = '';
+    let branchesCache = [];
+
+    function formatBranchRoute(branch) {
+      if (!branch || branch.directTencent) {
+        return '直连腾讯 API';
+      }
+      if (branch.forwardProxy) {
+        return 'Nginx ' + branch.forwardProxy;
+      }
+      const host = branch.ip || branch.domain || '';
+      const port = branch.port && branch.port !== 80 ? ':' + branch.port : '';
+      return host ? 'Nginx http://' + host + port : 'Nginx 代理';
+    }
+
+    function formatBranchRouteDetail(branch) {
+      if (!branch || branch.directTencent) {
+        return '（直连腾讯）';
+      }
+      return formatBranchRoute(branch) + ' · API https://qyapi.weixin.qq.com';
+    }
+
+    function enterWorkspace(branch) {
+      currentBranchId = branch.id;
+      currentBranchName = branch.name || branch.id;
+      document.body.classList.add('in-workspace');
+      document.getElementById('current-branch-name').textContent = currentBranchName;
+      const routeEl = document.getElementById('current-branch-route');
+      routeEl.textContent = formatBranchRouteDetail(branch);
+      selectTab('cfg');
+    }
+
+    function leaveWorkspace() {
+      currentBranchId = null;
+      currentBranchName = '';
+      document.body.classList.remove('in-workspace');
+      loadBranches();
+    }
+
+    document.getElementById('btn-back-branches')?.addEventListener('click', leaveWorkspace);
+
+    async function loadBranches() {
+      const grid = document.getElementById('branch-grid');
+      const q = (document.getElementById('branch-search')?.value || '').trim().toLowerCase();
+      try {
+        const { data } = await apiCfg(API.branchList());
+        branchesCache = data || [];
+        const filtered = branchesCache.filter((b) => {
+          if (!q) return true;
+          return [b.name, b.domain, b.id, b.ip].some((x) => x && String(x).toLowerCase().includes(q));
+        });
+        document.getElementById('branch-count-label').textContent = '共 ' + filtered.length + ' 个主体';
+        if (!filtered.length) {
+          grid.innerHTML = '<div class="empty">暂无分公司，请点击「新增分公司」</div>';
+          return;
+        }
+        grid.innerHTML = filtered.map((b) => {
+          const route = b.directTencent
+            ? '<span class="branch-meta">直连腾讯 API</span>'
+            : '<span class="branch-meta mono">' + escapeHtml(formatBranchRoute(b)) + '</span>';
+          return (
+            '<article class="branch-card" data-branch-id="' + escapeAttr(b.id) + '">' +
+            '<h3>' + escapeHtml(b.name || b.id) + '</h3>' +
+            route +
+            '<p class="branch-meta">企微配置：' + (b.weworkCount ?? 0) + ' 个</p>' +
+            '<p class="branch-id">ID: ' + escapeHtml(b.id) + '</p>' +
+            '<div style="margin-top:0.65rem;display:flex;gap:0.4rem;">' +
+            '<button type="button" class="primary small btn-enter-branch" data-branch-id="' + escapeAttr(b.id) + '">进入管理</button>' +
+            '<button type="button" class="ghost small btn-edit-branch" data-branch-id="' + escapeAttr(b.id) + '">编辑</button>' +
+            '</div></article>'
+          );
+        }).join('');
+        grid.querySelectorAll('.btn-enter-branch').forEach((btn) => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const id = btn.getAttribute('data-branch-id');
+            const br = branchesCache.find((x) => x.id === id);
+            if (br) enterWorkspace(br);
+          });
+        });
+        grid.querySelectorAll('.btn-edit-branch').forEach((btn) => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openBranchDialog(btn.getAttribute('data-branch-id'));
+          });
+        });
+      } catch (e) {
+        grid.innerHTML = '<div class="empty err">' + escapeHtml(e.message) + '</div>';
+      }
+    }
+
+    document.getElementById('branch-search')?.addEventListener('input', () => loadBranches());
+
+    const dlgBranch = document.getElementById('dlg-branch');
+    document.getElementById('btn-add-branch')?.addEventListener('click', () => openBranchDialog(null));
+
+    function openBranchDialog(branchId) {
+      const isEdit = !!branchId;
+      document.getElementById('branch-dlg-title').textContent = isEdit ? '编辑分公司' : '新增分公司';
+      document.getElementById('branch-edit-id').value = branchId || '';
+      document.getElementById('branch-id-display-wrap').style.display = isEdit ? 'block' : 'none';
+      document.getElementById('branch-dlg-delete').style.display = isEdit ? 'inline-block' : 'none';
+      if (isEdit) {
+        const b = branchesCache.find((x) => x.id === branchId);
+        document.getElementById('branch-id-display').textContent = branchId;
+        document.getElementById('branch-name').value = b?.name || '';
+        document.getElementById('branch-domain').value = b?.domain || '';
+        document.getElementById('branch-ip').value = b?.ip || '';
+        document.getElementById('branch-port').value = b?.port ?? 8001;
+        document.getElementById('branch-enabled').checked = b?.enabled !== false;
+      } else {
+        document.getElementById('branch-name').value = '';
+        document.getElementById('branch-domain').value = '';
+        document.getElementById('branch-ip').value = '';
+        document.getElementById('branch-port').value = 8001;
+        document.getElementById('branch-enabled').checked = true;
+      }
+      dlgBranch.showModal();
+    }
+
+    document.getElementById('branch-dlg-cancel')?.addEventListener('click', () => dlgBranch.close());
+
+    document.getElementById('branch-dlg-save')?.addEventListener('click', async () => {
+      const editId = document.getElementById('branch-edit-id').value.trim();
+      const body = {
+        name: document.getElementById('branch-name').value.trim(),
+        domain: document.getElementById('branch-domain').value.trim(),
+        ip: document.getElementById('branch-ip').value.trim(),
+        port: parseInt(document.getElementById('branch-port').value, 10) || 8001,
+        enabled: document.getElementById('branch-enabled').checked,
+      };
+      if (!body.name) {
+        toast('请填写主体公司名称', false);
+        return;
+      }
+      try {
+        if (editId) {
+          await apiCfg(API.branchPut(editId), { method: 'PUT', body: JSON.stringify(body) });
+          toast('分公司已更新');
+        } else {
+          await apiCfg(API.branchAdd(), { method: 'POST', body: JSON.stringify(body) });
+          toast('分公司已添加');
+        }
+        dlgBranch.close();
+        loadBranches();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    });
+
+    document.getElementById('branch-dlg-delete')?.addEventListener('click', async () => {
+      const editId = document.getElementById('branch-edit-id').value.trim();
+      if (!editId || !confirm('确定删除该分公司主体？其下不能有企微配置。')) return;
+      try {
+        await apiCfg(API.branchDel(editId), { method: 'DELETE' });
+        toast('已删除');
+        dlgBranch.close();
+        loadBranches();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    });
+
+    /* ----- Tabs ----- */
+    const tabCfg = document.getElementById('tab-cfg');
+    const tabSw = document.getElementById('tab-sw');
+    const tabArchive = document.getElementById('tab-archive');
+    const tabGm = document.getElementById('tab-gm');
+    const tabNr = document.getElementById('tab-nr');
+    const tabQa = document.getElementById('tab-qa');
+    const panelCfg = document.getElementById('panel-cfg');
+    const panelSw = document.getElementById('panel-sw');
+    const panelArchive = document.getElementById('panel-archive');
+    const panelGm = document.getElementById('panel-gm');
+    const panelNr = document.getElementById('panel-nr');
+    const panelQa = document.getElementById('panel-qa');
+    const tabList = [
+      { key: 'cfg', tab: tabCfg, panel: panelCfg },
+      { key: 'sw', tab: tabSw, panel: panelSw },
+      { key: 'archive', tab: tabArchive, panel: panelArchive },
+      { key: 'gm', tab: tabGm, panel: panelGm },
+      { key: 'nr', tab: tabNr, panel: panelNr },
+      { key: 'qa', tab: tabQa, panel: panelQa },
+    ];
+
+    function selectTab(which) {
+      // 问答库第一期仅超管可用：手改 DOM 绕过按钮隐藏也拦得住
+      if (which === 'qa' && !isSuperAdmin()) {
+        toast('问答库暂仅超级管理员可用', false);
+        return;
+      }
+      tabList.forEach((item) => {
+        const active = item.key === which;
+        item.tab.setAttribute('aria-selected', active);
+        item.panel.classList.toggle('active', active);
+      });
+      if (which === 'cfg') loadConfigs();
+      else if (which === 'sw') loadSensitive();
+      else if (which === 'gm') {
+        loadGmStats();
+        loadGmGroups(1);
+      }
+      else if (which === 'nr') {
+        nrDefaultRange();
+        loadNrRecords(1);
+      }
+      else if (which === 'qa') {
+        initQaPanel();
+      }
+      else loadArchive(1);
+    }
+
+    tabCfg.addEventListener('click', () => selectTab('cfg'));
+    tabSw.addEventListener('click', () => selectTab('sw'));
+    tabArchive.addEventListener('click', () => selectTab('archive'));
+    tabGm.addEventListener('click', () => selectTab('gm'));
+    tabNr.addEventListener('click', () => selectTab('nr'));
+    tabQa.addEventListener('click', () => selectTab('qa'));
+
+    /* ----- 日报配置 API helper（供企业配置弹窗读写日报接收人） ----- */
+    async function apiTd(url, opts = {}) {
+      const res = await fetch(url, { ...opts, headers: withAuthHeaders(opts) });
+      return res.json();
+    }
+    /* ----- 问答库（第一期仅超级管理员） ----- */
+    let qaEntriesCache = [];
+    let qaTeamCache = [];
+    let qaDeptCache = [];
+    const QA_SCOPE_LABEL = { CORPID: '分公司级', BRANCH: '租户级', GLOBAL: '全局级' };
+
+    function qaCorpid() {
+      const el = document.getElementById('qa-corpid');
+      return el ? el.value : '';
+    }
+
+    async function initQaPanel() {
+      await loadQaCorpids();
+      await loadQaConfig();
+      await loadQaTeams();
+      await loadQaEntries();
+      await loadQaLogs();
+    }
+
+    async function loadQaCorpids() {
+      const sel = document.getElementById('qa-corpid');
+      if (!sel || !currentBranchId) return;
+      try {
+        const { data } = await apiCfg(API.cfgList(currentBranchId));
+        const seen = new Set();
+        const rows = (data || []).filter((r) => r.corpid && !seen.has(r.corpid) && seen.add(r.corpid));
+        const prev = sel.value;
+        sel.innerHTML = rows.length
+          ? rows.map((r) => `<option value="${escapeHtml(r.corpid)}">${escapeHtml(r.name || r.corpid)}</option>`).join('')
+          : '<option value="">（该租户下暂无分公司）</option>';
+        if (prev && rows.some((r) => r.corpid === prev)) sel.value = prev;
+      } catch (e) {
+        toast('加载分公司列表失败：' + e.message, false);
+      }
+    }
+
+    async function loadQaConfig() {
+      const corpid = qaCorpid();
+      if (!corpid) return;
+      try {
+        const body = await apiCfg(API.qaConfig(corpid));
+        const c = body.data || {};
+        document.getElementById('qa-auto-reply').value = c.autoReplyEnabled ? '1' : '0';
+        document.getElementById('qa-trigger-timeout').value = c.triggerTimeout === false ? '0' : '1';
+        document.getElementById('qa-trigger-mention').value = c.triggerMention ? '1' : '0';
+        document.getElementById('qa-fallback-hours').value = c.fallbackMinHours || 24;
+        document.getElementById('qa-fallback-content').value = c.fallbackContent || '';
+      } catch (e) {
+        toast('加载配置失败：' + e.message, false);
+      }
+    }
+
+    async function saveQaConfig() {
+      const corpid = qaCorpid();
+      if (!corpid) { toast('请先选择分公司', false); return; }
+      try {
+        await apiCfg(API.qaConfigPut(), {
+          method: 'PUT',
+          body: JSON.stringify({
+            corpid,
+            autoReplyEnabled: document.getElementById('qa-auto-reply').value === '1',
+            triggerTimeout: document.getElementById('qa-trigger-timeout').value === '1',
+            triggerMention: document.getElementById('qa-trigger-mention').value === '1',
+            fallbackMinHours: Number(document.getElementById('qa-fallback-hours').value) || 24,
+            fallbackContent: document.getElementById('qa-fallback-content').value,
+          }),
+        });
+        toast('配置已保存');
+        loadQaConfig();
+      } catch (e) {
+        toast('保存失败：' + e.message, false);
+      }
+    }
+
+    /* ----- 团队档案 ----- */
+    async function loadQaTeams() {
+      const tbody = document.getElementById('qa-team-body');
+      const corpid = qaCorpid();
+      if (!tbody) return;
+      if (!corpid) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">请先选择分公司。</td></tr>';
+        return;
+      }
+      try {
+        const { data } = await apiCfg(API.qaTeamProfiles(corpid));
+        qaTeamCache = (data && data.list) || [];
+        qaDeptCache = (data && data.departments) || [];
+        fillQaTestTeamOptions();
+        if (!qaTeamCache.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty">还没有团队档案，回复会统一用分公司默认档案。点右上角「+ 新增团队档案」开始配置。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = qaTeamCache.map((t) => `<tr>
+          <td>${escapeHtml(t.deptPath || t.deptId)}</td>
+          <td>${escapeHtml(t.salesName || '—')}</td>
+          <td class="mono">${escapeHtml(t.salesPhone || '—')}</td>
+          <td class="mono">${escapeHtml(t.servicePhone || '—')}</td>
+          <td>${escapeHtml(t.salesWechat || '—')}</td>
+          <td class="muted">${escapeHtml(t.salesNote || '—')}</td>
+          <td>
+            <button type="button" class="ghost small" data-qa-team-edit="${t.id}">编辑</button>
+            <button type="button" class="ghost small danger" data-qa-team-del="${t.id}">删除</button>
+          </td>
+        </tr>`).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">加载失败：${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    function fillQaTestTeamOptions() {
+      const sel = document.getElementById('qa-test-team');
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">（不指定，用分公司默认档案）</option>' +
+        qaTeamCache.map((t) => `<option value="${escapeHtml(t.deptId)}">${escapeHtml(t.deptPath || t.deptId)}</option>`).join('');
+      if (prev && qaTeamCache.some((t) => String(t.deptId) === String(prev))) sel.value = prev;
+    }
+
+    function openQaTeamDialog(row) {
+      document.getElementById('qa-team-dlg-title').textContent = row ? '编辑团队档案' : '新增团队档案';
+      document.getElementById('qa-team-id').value = row ? row.id : '';
+      const sel = document.getElementById('qa-team-dept');
+      const options = qaDeptCache.map((d) => {
+        const configured = d.configured && (!row || String(d.deptId) !== String(row.deptId));
+        return `<option value="${escapeHtml(d.deptId)}">${escapeHtml(d.path || d.name)}${configured ? '（已配）' : ''}</option>`;
+      }).join('');
+      sel.innerHTML = options || '<option value="">（通讯录副本为空，请先同步通讯录）</option>';
+      if (row) {
+        sel.value = row.deptId;
+        sel.disabled = true;
+      } else {
+        sel.disabled = false;
+      }
+      document.getElementById('qa-team-name').value = row ? (row.salesName || '') : '';
+      document.getElementById('qa-team-phone').value = row ? (row.salesPhone || '') : '';
+      document.getElementById('qa-team-service-phone').value = row ? (row.servicePhone || '') : '';
+      document.getElementById('qa-team-wechat').value = row ? (row.salesWechat || '') : '';
+      document.getElementById('qa-team-note').value = row ? (row.salesNote || '') : '';
+      document.getElementById('dlg-qa-team').showModal();
+    }
+
+    async function saveQaTeam() {
+      const corpid = qaCorpid();
+      if (!corpid) { toast('请先选择分公司', false); return; }
+      const deptId = document.getElementById('qa-team-dept').value;
+      if (!deptId) { toast('请选择团队（部门）', false); return; }
+      const salesName = document.getElementById('qa-team-name').value.trim();
+      const salesPhone = document.getElementById('qa-team-phone').value.trim();
+      const servicePhone = document.getElementById('qa-team-service-phone').value.trim();
+      if (!salesName && !salesPhone && !servicePhone) { toast('姓名、电话、客服电话至少填一项', false); return; }
+      try {
+        await apiCfg(API.qaTeamProfileSave(), {
+          method: 'POST',
+          body: JSON.stringify({
+            corpid,
+            deptId,
+            salesName,
+            salesPhone,
+            servicePhone,
+            salesWechat: document.getElementById('qa-team-wechat').value.trim(),
+            salesNote: document.getElementById('qa-team-note').value.trim(),
+          }),
+        });
+        document.getElementById('dlg-qa-team').close();
+        toast('团队档案已保存');
+        loadQaTeams();
+      } catch (e) {
+        toast('保存失败：' + e.message, false);
+      }
+    }
+
+    async function loadQaEntries() {      const tbody = document.getElementById('qa-entry-body');
+      const corpid = qaCorpid();
+      if (!corpid) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">请先选择分公司。</td></tr>';
+        return;
+      }
+      try {
+        const { data } = await apiCfg(API.qaEntries({ corpid, page: 1, size: 100 }));
+        const list = (data && data.list) || [];
+        qaEntriesCache = list;
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无条目。点右上角「+ 新增条目」开始配置。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map((e) => {
+          const on = e.enabled !== false;
+          const scopeLabel = QA_SCOPE_LABEL[e.scope] || e.scope || '';
+          return `<tr>
+            <td>${escapeHtml(e.question || '')}</td>
+            <td><span class="badge ${e.scope === 'CORPID' ? 'on' : 'off'}">${escapeHtml(scopeLabel)}</span></td>
+            <td>${(e.keywords || []).length} 个</td>
+            <td>${e.priority == null ? 100 : e.priority}</td>
+            <td><span class="badge ${on ? 'on' : 'off'}">${on ? '启用' : '停用'}</span></td>
+            <td>${e.hitCount == null ? 0 : e.hitCount}</td>
+            <td>
+              <button type="button" class="ghost small" data-qa-edit="${e.id}">编辑</button>
+              <button type="button" class="ghost small" data-qa-toggle="${e.id}" data-on="${on ? '1' : '0'}">${on ? '停用' : '启用'}</button>
+              <button type="button" class="ghost small danger" data-qa-del="${e.id}">删除</button>
+            </td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">加载失败：${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    function openQaDialog(entry) {
+      document.getElementById('qa-dlg-title').textContent = entry ? '编辑问答条目' : '新增问答条目';
+      document.getElementById('qa-edit-id').value = entry ? entry.id : '';
+      document.getElementById('qa-scope').value = entry ? entry.scope : 'CORPID';
+      document.getElementById('qa-priority').value = entry && entry.priority != null ? entry.priority : 100;
+      document.getElementById('qa-category').value = entry ? (entry.category || '') : '';
+      document.getElementById('qa-enabled').value = entry && entry.enabled === false ? '0' : '1';
+      document.getElementById('qa-question').value = entry ? (entry.question || '') : '';
+      document.getElementById('qa-answer').value = entry ? (entry.answer || '') : '';
+      const kws = entry && entry.keywords ? entry.keywords : [];
+      document.getElementById('qa-keywords').value = kws.map((k) => k.keyword).join('\n');
+      document.getElementById('qa-excludes').value = kws.length ? (kws[0].excludeKeywords || '') : '';
+      document.getElementById('dlg-qa-entry').showModal();
+    }
+
+    async function saveQaEntry() {
+      const corpid = qaCorpid();
+      if (!corpid) { toast('请先选择分公司', false); return; }
+      const id = document.getElementById('qa-edit-id').value;
+      const kws = document.getElementById('qa-keywords').value
+        .split('\n').map((s) => s.trim()).filter((s) => s.length > 0);
+      if (!kws.length) { toast('请至少填写一个关键词', false); return; }
+      const excludes = document.getElementById('qa-excludes').value.trim();
+      const payload = {
+        scope: document.getElementById('qa-scope').value,
+        corpid,
+        category: document.getElementById('qa-category').value.trim(),
+        priority: Number(document.getElementById('qa-priority').value) || 100,
+        enabled: document.getElementById('qa-enabled').value === '1',
+        question: document.getElementById('qa-question').value.trim(),
+        answer: document.getElementById('qa-answer').value,
+        keywords: kws.map((k) => ({ keyword: k, matchType: 'CONTAINS', excludeKeywords: excludes })),
+      };
+      try {
+        await apiCfg(id ? API.qaEntryPut(id) : API.qaEntryAdd(), {
+          method: id ? 'PUT' : 'POST',
+          body: JSON.stringify(payload),
+        });
+        document.getElementById('dlg-qa-entry').close();
+        toast('已保存');
+        loadQaEntries();
+      } catch (e) {
+        toast('保存失败：' + e.message, false);
+      }
+    }
+
+    async function runQaTest() {
+      const corpid = qaCorpid();
+      const question = document.getElementById('qa-test-input').value.trim();
+      const roomId = document.getElementById('qa-test-room').value.trim();
+      const deptId = document.getElementById('qa-test-team').value;
+      const box = document.getElementById('qa-test-result');
+      if (!corpid) { toast('请先选择分公司', false); return; }
+      if (!question) { toast('请输入测试内容', false); return; }
+      box.className = 'muted';
+      box.textContent = '测试中…';
+      try {
+        const payload = { corpid, question };
+        if (roomId) payload.roomId = roomId;
+        else if (deptId) payload.deptId = deptId;
+        const { data } = await apiCfg(API.qaTest(), {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        const scopeLabel = data.entryScope ? (QA_SCOPE_LABEL[data.entryScope] || data.entryScope) : '';
+        const head = data.layer === 'L1'
+          ? `命中 <strong>L1 关键词</strong> · 条目 #${data.entryId} · ${escapeHtml(scopeLabel)} · 关键词「${escapeHtml(data.matchedKeyword || '')}」 · ${data.latencyMs}ms`
+          : `未命中关键词，走 <strong>兜底话术</strong> · ${escapeHtml(data.degradedReason || '')} · ${data.latencyMs}ms`;
+        const teamLine = data.teamOfRoom
+          ? `团队：<strong>${escapeHtml(data.teamOfRoom)}</strong>${data.teamBasis ? ` <span class="muted">（${escapeHtml(data.teamBasis)}）</span>` : ''}`
+          : '团队：未指定群或部门，按分公司默认档案';
+        const profileLine = data.teamSource === 'TEAM'
+          ? `取值：团队档案「${escapeHtml(data.teamProfilePath || '')}」`
+          : '取值：分公司默认档案';
+        box.className = '';
+        box.innerHTML = `<div>${head}</div>
+          <div style="margin-top:.35rem;">${teamLine}</div>
+          <div class="muted" style="margin-top:.2rem;">${profileLine}</div>
+          <div class="muted" style="margin-top:.35rem;">归一化后：<span class="mono">${escapeHtml(data.normalizedQuestion || '')}</span></div>
+          <div style="margin-top:.35rem;">最终发送：${escapeHtml(data.answer || '')}</div>`;
+      } catch (e) {
+        box.className = '';
+        box.innerHTML = `<span class="muted">测试失败：${escapeHtml(e.message)}</span>`;
+      }
+    }
+
+    /* ----- 历史超时补发 ----- */
+    async function runQaBackfill(dryRun) {
+      const corpid = qaCorpid();
+      const days = Number(document.getElementById('qa-backfill-days').value) || 15;
+      const box = document.getElementById('qa-backfill-result');
+      if (!corpid) { toast('请先选择分公司', false); return; }
+      if (!dryRun) {
+        const ok = confirm('确认向「' + days + ' 天内欠回复且已配团队档案」的群补发安抚话术？\n\n这会真实发到客户群，发出后无法撤回。建议先预览确认数量。');
+        if (!ok) return;
+      }
+      box.className = 'muted';
+      box.textContent = dryRun ? '统计中…' : '入队中…';
+      try {
+        const { data } = await apiCfg(API.qaBackfill(corpid, days, dryRun), { method: 'POST' });
+        const sendable = (data.items || []).filter((x) => !x.skipReason);
+        const skipped = (data.items || []).filter((x) => x.skipReason);
+        const byTeam = {};
+        sendable.forEach((x) => { const k = x.deptPath || '（未知团队）'; byTeam[k] = (byTeam[k] || 0) + 1; });
+        const teamLines = Object.keys(byTeam).sort().map((k) =>
+          `<div class="muted" style="margin-left:1rem;">· ${escapeHtml(k)}：<b>${byTeam[k]}</b> 群</div>`).join('');
+        const sample = sendable[0];
+        const corpSel = document.getElementById('qa-corpid');
+        const corpName = corpSel && corpSel.selectedOptions[0] ? corpSel.selectedOptions[0].textContent : data.corpid;
+        const noProfile = data.teamProfileCount === 0;
+        box.className = '';
+        box.innerHTML = `<div>分公司：<b>${escapeHtml(corpName)}</b> · 团队档案 <b>${data.teamProfileCount}</b> 条</div>
+          ${noProfile ? `<div style="margin-top:.4rem;color:#c0392b;"><b>这个分公司一条团队档案都没配</b>，候选群 ${data.candidates} 个全部会被灰度拦掉。请切到配了团队档案的分公司，或先去上面「团队档案」配置。</div>` : ''}
+          <div style="margin-top:.4rem;">回溯 <b>${data.days}</b> 天 · 候选群 <b>${data.candidates}</b> · 可补 <b>${data.sendable}</b> · 灰度拦住 <b>${data.blockedByTeam}</b> · 已在途/已发 <b>${data.alreadyHandled}</b> · 无群名跳过 <b>${data.noGroupName || 0}</b>${dryRun ? '' : ` · 已入队 <b>${data.enqueued}</b>`}</div>
+          ${teamLines}
+          ${sample ? `<div style="margin-top:.5rem;">示例内容（${escapeHtml(sample.groupName || sample.roomId)}）：<div class="mono" style="margin-top:.2rem;">${escapeHtml(sample.content || '')}</div></div>` : ''}
+          ${skipped.length ? `<div class="muted" style="margin-top:.5rem;">跳过 ${skipped.length} 个：${escapeHtml(skipped.slice(0, 3).map((x) => x.skipReason).join('；'))}${skipped.length > 3 ? ' …' : ''}</div>` : ''}
+          ${dryRun ? '<div style="margin-top:.6rem;"><b>这只是预览，没有发出任何消息。</b>确认无误后点「确认补发」。</div>' : '<div style="margin-top:.6rem;">已写入发件箱，客户端在线时会按限速逐条发送。</div>'}`;
+      } catch (e) {
+        box.className = '';
+        box.innerHTML = `<span class="muted">操作失败：${escapeHtml(e.message)}</span>`;
+      }
+    }
+
+    async function loadQaLogs() {      const tbody = document.getElementById('qa-log-body');
+      try {
+        const { data } = await apiCfg(API.qaLogs({ corpid: qaCorpid(), size: 20 }));
+        const list = (data && data.list) || [];
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无记录。触发一次超时未回复后这里会出现。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map((r) => `<tr>
+          <td class="muted">${escapeHtml(r.createAt || '')}</td>
+          <td class="mono">${escapeHtml((r.corpid || '').slice(0, 12))}</td>
+          <td>${r.layer === 'L1' ? '<span style="color:var(--success)">L1</span>' : '<span class="muted">L3</span>'}</td>
+          <td>${escapeHtml((r.question || '').slice(0, 40))}</td>
+          <td>${escapeHtml(r.matchedKeyword || r.degradedReason || '—')}</td>
+          <td class="muted">${escapeHtml((r.answer || '').slice(0, 30))}</td>
+          <td>${r.latencyMs == null ? 0 : r.latencyMs}ms</td>
+        </tr>`).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">加载失败：${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    document.getElementById('qa-corpid').addEventListener('change', () => {
+      loadQaConfig();
+      loadQaTeams();
+      loadQaEntries();
+      loadQaLogs();
+    });
+    document.getElementById('btn-qa-team-add').addEventListener('click', () => openQaTeamDialog(null));
+    document.getElementById('btn-qa-backfill-preview').addEventListener('click', () => runQaBackfill(true));
+    document.getElementById('btn-qa-backfill-run').addEventListener('click', () => runQaBackfill(false));    document.getElementById('qa-team-dlg-cancel').addEventListener('click', () => {
+      document.getElementById('dlg-qa-team').close();
+    });
+    document.getElementById('qa-team-dlg-save').addEventListener('click', saveQaTeam);
+    document.getElementById('qa-team-body').addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.qaTeamEdit) {
+        const row = qaTeamCache.find((x) => String(x.id) === btn.dataset.qaTeamEdit);
+        if (row) openQaTeamDialog(row);
+        return;
+      }
+      if (btn.dataset.qaTeamDel) {
+        if (!confirm('确定删除该团队档案？删除后该团队的群会改用上级部门或分公司默认档案。')) return;
+        try {
+          await apiCfg(API.qaTeamProfileDel(btn.dataset.qaTeamDel), { method: 'DELETE' });
+          toast('已删除');
+          loadQaTeams();
+        } catch (e) {
+          toast('删除失败：' + e.message, false);
+        }
+      }
+    });
+    document.getElementById('btn-qa-save-config').addEventListener('click', saveQaConfig);
+    document.getElementById('btn-qa-add').addEventListener('click', () => openQaDialog(null));
+    document.getElementById('btn-qa-test').addEventListener('click', runQaTest);
+    document.getElementById('qa-test-input').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') runQaTest();
+    });
+    document.getElementById('qa-dlg-cancel').addEventListener('click', () => {
+      document.getElementById('dlg-qa-entry').close();
+    });
+    document.getElementById('qa-dlg-save').addEventListener('click', saveQaEntry);
+    document.getElementById('qa-entry-body').addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.qaEdit) {
+        const entry = qaEntriesCache.find((x) => String(x.id) === btn.dataset.qaEdit);
+        if (entry) openQaDialog(entry);
+        return;
+      }
+      if (btn.dataset.qaToggle) {
+        const next = btn.dataset.on !== '1';
+        try {
+          await apiCfg(API.qaEntryToggle(btn.dataset.qaToggle, next), { method: 'POST' });
+          loadQaEntries();
+        } catch (e) {
+          toast('操作失败：' + e.message, false);
+        }
+        return;
+      }
+      if (btn.dataset.qaDel) {
+        if (!confirm('确定删除该条目？删除后不可恢复。')) return;
+        try {
+          await apiCfg(API.qaEntryDel(btn.dataset.qaDel), { method: 'DELETE' });
+          toast('已删除');
+          loadQaEntries();
+        } catch (e) {
+          toast('删除失败：' + e.message, false);
+        }
+      }
+    });
+
+    /* ----- 企业微信配置 ----- */
+    async function loadStats() {
+      if (!currentBranchId) return;
+      try {
+        const { data } = await apiCfg(API.cfgStats(currentBranchId));
+        const rows = document.querySelectorAll('#cfg-stats .stat strong');
+        rows[0].textContent = data.total ?? '0';
+        rows[1].textContent = data.enabled ?? '0';
+        rows[2].textContent = data.disabled ?? '0';
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function decryptKeyStatusCell(privateKeyConfigured) {
+      const ok = privateKeyConfigured === true;
+      if (ok) {
+        return '<span class="muted" title="PEM 仅存服务端 JSON，接口与页面不回显正文">已保存 · 不可见</span>';
+      }
+      return '<span class="muted" title="请粘贴 RSA PEM 或使用 yml 全局私钥文件">未配置</span>';
+    }
+
+    function archiveSecretStatusCell(configured) {
+      const ok = configured === true;
+      if (ok) {
+        return '<span class="muted" title="会话存档秘钥仅存服务端；接口与页面不回显">已保存 · 不可见</span>';
+      }
+      return '<span class="muted" title="请编辑并填写会话存档秘钥">未配置</span>';
+    }
+
+    function groupInfoSecretStatusCell(configured) {
+      const ok = configured === true;
+      if (ok) {
+        return '<span class="muted" title="群信息秘钥仅存服务端；接口与页面不回显">已保存 · 不可见</span>';
+      }
+      return '<span class="muted" title="可选；用于客户群名称等 HTTP 接口">未配置</span>';
+    }
+
+    function parseNotifyUserIds(raw) {
+      if (!raw || !String(raw).trim()) return [];
+      return String(raw)
+        .split(/[\r\n,，;；]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+
+    function replyTimeoutNotifyCell(row) {
+      const on = row.replyTimeoutNotifyEnabled !== false;
+      return `<span class="badge ${on ? 'on' : 'off'}">${on ? '开' : '关'}</span>`;
+    }
+
+    /** 表格中「通知」列：展示人数或简要列表，完整列表放在 title */
+    function notifyColumnHtml(userids) {
+      const ids = Array.isArray(userids) ? userids.filter(Boolean) : [];
+      const n = ids.length;
+      const full = ids.join(', ');
+      if (n === 0) {
+        return '<span class="muted">—</span>';
+      }
+      const vis = n <= 2 ? full : `${ids.slice(0, 2).join(', ')} 等${n}人`;
+      return `<span class="mono muted" title="${escapeAttr(full)}">${escapeHtml(vis)}</span>`;
+    }
+
+    /** 表格操作仅用非敏感字段，禁止把 Secret 放进 data-json（历史上会通过 dataset 泄漏） */
+    function cfgRowForActions(row) {
+      return {
+        id: row.id,
+        name: row.name,
+        corpid: row.corpid,
+        timeout: row.timeout,
+        limit: row.limit,
+        enabled: row.enabled,
+        sessionArchiveSecretConfigured: !!row.sessionArchiveSecretConfigured,
+        groupInfoSecretConfigured: !!row.groupInfoSecretConfigured,
+        privateKeyConfigured: !!row.privateKeyConfigured,
+        agentId: row.agentId || '',
+        groupJumpHost: row.groupJumpHost || '',
+        digestAgentId: row.digestAgentId || '',
+        digestSecretConfigured: !!row.digestSecretConfigured,
+        messageTypes: row.messageTypes,
+        replyTimeoutMinutes: row.replyTimeoutMinutes != null ? row.replyTimeoutMinutes : 120,
+        replyTimeoutNotifyEnabled: row.replyTimeoutNotifyEnabled !== false,
+        notifyUserIds: Array.isArray(row.notifyUserIds) ? row.notifyUserIds : [],
+      };
+    }
+
+    async function loadConfigs() {
+      if (!currentBranchId) return;
+      await loadStats();
+      const tbody = document.getElementById('cfg-table-body');
+      try {
+        const { data } = await apiCfg(API.cfgList(currentBranchId));
+        if (!data || data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="15" class="empty">暂无配置。运营可切换至「开发配置」后新增企业。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.map((row) => {
+          const en = row.enabled !== false && row.enabled !== null;
+          const safe = cfgRowForActions(row);
+          return `<tr data-json="${encodeURIComponent(JSON.stringify(safe))}">
+            <td>${escapeHtml(row.name || '')}</td>
+            <td class="mono">${escapeHtml(row.corpid || '')}</td>
+            <td class="mono">${escapeHtml(row.agentId || '')}</td>
+            <td class="mono">${escapeHtml(row.groupJumpHost || '—')}</td>
+            <td>${archiveSecretStatusCell(!!row.sessionArchiveSecretConfigured)}</td>
+            <td>${groupInfoSecretStatusCell(!!row.groupInfoSecretConfigured)}</td>
+            <td>${decryptKeyStatusCell(!!row.privateKeyConfigured)}</td>
+            <td>${row.timeout ?? '—'}</td>
+            <td>${row.limit ?? '—'}</td>
+            <td class="muted">${row.replyTimeoutMinutes != null ? row.replyTimeoutMinutes : 120} min</td>
+            <td>${replyTimeoutNotifyCell(row)}</td>
+            <td>${notifyColumnHtml(row.notifyUserIds)}</td>
+            <td><span class="badge ${en ? 'on' : 'off'}">${en ? '启用' : '禁用'}</span></td>
+            <td class="muted">${fmtTime(row.updateTime)}</td>
+            <td>
+              <button type="button" class="ghost small btn-edit">编辑</button>
+              <span class="dev-only">
+                <button type="button" class="ghost small btn-toggle">${en ? '禁用' : '启用'}</button>
+                <button type="button" class="ghost small danger btn-del">删除</button>
+              </span>
+            </td>
+          </tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('tr').forEach((tr) => {
+          const raw = JSON.parse(decodeURIComponent(tr.dataset.json));
+          tr.querySelector('.btn-edit').onclick = () => openEdit(raw);
+          tr.querySelector('.btn-toggle').onclick = async () => {
+            const want = !(raw.enabled !== false && raw.enabled !== null);
+            try {
+              await apiCfg(API.cfgToggle(raw.id, want), { method: 'PUT' });
+              toast(want ? '已启用' : '已禁用');
+              loadConfigs();
+            } catch (e) {
+              toast(e.message, false);
+            }
+          };
+          tr.querySelector('.btn-del').onclick = async () => {
+            if (!confirm('确定删除该配置？')) return;
+            try {
+              await apiCfg(API.cfgDel(raw.id), { method: 'DELETE' });
+              toast('已删除');
+              loadConfigs();
+            } catch (e) {
+              toast(e.message, false);
+            }
+          };
+        });
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="15" class="empty">加载失败：${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    document.getElementById('btn-refresh-cfg').onclick = () => loadConfigs();
+
+    document.getElementById('form-add-config').onsubmit = async (ev) => {
+      ev.preventDefault();
+      if (!isSuperAdmin()) {
+        toast('仅超级管理员可新增企业配置', false);
+        return;
+      }
+      if (!isDevConfigMode()) {
+        toast('请先切换到「开发配置」后再新增企业', false);
+        return;
+      }
+      const secretRaw = document.getElementById('add-session-archive-secret').value;
+      if (!secretRaw || !secretRaw.trim()) {
+        toast('请填写会话存档秘钥', false);
+        return;
+      }
+      if (!currentBranchId) {
+        toast('请先选择分公司主体', false);
+        return;
+      }
+      const payload = {
+        branchId: currentBranchId,
+        name: document.getElementById('add-name').value.trim(),
+        corpid: document.getElementById('add-corpid').value.trim(),
+        sessionArchiveSecret: secretRaw,
+        timeout: Number(document.getElementById('add-timeout').value) || 10,
+        limit: Number(document.getElementById('add-limit').value) || 1000,
+        replyTimeoutMinutes: Math.min(
+            525600,
+            Math.max(1, Number(document.getElementById('add-reply-timeout-minutes').value) || 120)),
+        replyTimeoutNotifyEnabled: document.getElementById('add-reply-timeout-notify-enabled').checked,
+        notifyUserIds: parseNotifyUserIds(document.getElementById('add-notify-user-ids').value),
+        enabled: document.getElementById('add-enabled').checked,
+        groupJumpHost: document.getElementById('add-group-jump-host').value.trim(),
+      };
+      const aid = document.getElementById('add-agent-id').value.trim();
+      if (aid) {
+        payload.agentId = aid;
+      }
+      const groupSecAdd = document.getElementById('add-group-info-secret').value.trim();
+      if (groupSecAdd) {
+        payload.groupInfoSecret = groupSecAdd;
+      }
+      const pemAdd = document.getElementById('add-private-key-pem').value.trim();
+      if (pemAdd) {
+        if (!pemAdd.includes('BEGIN') || !pemAdd.includes('PRIVATE KEY')) {
+          toast('RSA 私钥 PEM 似乎不完整（需含 BEGIN…PRIVATE KEY 行）', false);
+          return;
+        }
+        payload.privateKeyPem = pemAdd;
+      }
+      try {
+        await apiCfg(API.cfgAdd(), { method: 'POST', body: JSON.stringify(payload) });
+        toast('新增成功');
+        ev.target.reset();
+        document.getElementById('add-timeout').value = '10';
+        document.getElementById('add-limit').value = '1000';
+        document.getElementById('add-reply-timeout-minutes').value = '120';
+        document.getElementById('add-reply-timeout-notify-enabled').checked = true;
+        document.getElementById('add-notify-user-ids').value = 'KongChun';
+        document.getElementById('add-enabled').checked = true;
+        document.getElementById('add-private-key-pem').value = '';
+        document.getElementById('add-group-info-secret').value = '';
+        document.getElementById('add-agent-id').value = '';
+        loadConfigs();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    };
+
+    document.getElementById('edit-clear-group-info-secret').addEventListener('change', function () {
+      document.getElementById('edit-group-info-secret').disabled = this.checked;
+    });
+
+    const dlgEdit = document.getElementById('dlg-edit');
+    document.getElementById('dlg-edit-cancel').onclick = () => dlgEdit.close();
+
+    document.getElementById('edit-clear-private-key-pem').addEventListener('change', function () {
+      document.getElementById('edit-private-key-pem').disabled = this.checked;
+    });
+
+    function openEdit(row) {
+      document.getElementById('edit-id').value = row.id;
+      document.getElementById('edit-dlg-title').textContent =
+          isDevConfigMode() ? '编辑企业配置（开发）' : '编辑运营项';
+      document.getElementById('edit-dlg-lead').textContent = isDevConfigMode()
+          ? '按区块修改；会话存档 / 群信息 / PEM 留空即不覆盖原值。勾选「清除」可显式删掉已存秘钥或 PEM。'
+          : '仅可修改显示名称、客户群回复超时（分钟）、是否开启超时未跟应用通知与通知人员；其余参数保持不变。';
+      document.getElementById('edit-name').value = row.name || '';
+      document.getElementById('edit-corpid').value = row.corpid || '';
+      document.getElementById('edit-agent-id').value = row.agentId || '';
+      document.getElementById('edit-group-jump-host').value = row.groupJumpHost || '';
+      document.getElementById('edit-digest-agent-id').value = row.digestAgentId || '';
+      document.getElementById('edit-digest-secret').value = '';
+      document.getElementById('edit-digest-status').textContent =
+          row.digestSecretConfigured
+              ? '播报专用 Secret 已在服务端保存；不更换请勿填写上方 Secret 输入框。'
+              : '尚未保存播报专用 Secret；每日总结播报将跳过该企业。';
+      document.getElementById('edit-session-archive-secret').value = '';
+      document.getElementById('edit-session-archive-status').textContent =
+          row.sessionArchiveSecretConfigured
+              ? '当前会话存档秘钥已在服务端保存；若不更换请勿填写上方输入框。'
+              : '当前记录尚未保存会话存档秘钥，请在上方填写后再保存。';
+      document.getElementById('edit-group-info-secret').value = '';
+      document.getElementById('edit-group-info-status').textContent =
+          row.groupInfoSecretConfigured
+              ? '当前群信息秘钥已在服务端保存；若不更换请勿填写，或勾选下方「清除」。'
+              : '尚未保存群信息秘钥；可选填写客户联系等应用 Secret。';
+      document.getElementById('edit-clear-group-info-secret').checked = false;
+      document.getElementById('edit-group-info-secret').disabled = false;
+      document.getElementById('edit-pem-status').textContent =
+          row.privateKeyConfigured
+              ? '当前 RSA 解密私钥 PEM 已在服务端保存；若不更换请勿填写下方文本框（除非整体替换）。'
+              : '尚未保存 RSA PEM；请在下方粘贴完整私钥，或留空以使用 yml 全局私钥文件。';
+      document.getElementById('edit-private-key-pem').value = '';
+      document.getElementById('edit-clear-private-key-pem').checked = false;
+      document.getElementById('edit-private-key-pem').disabled = false;
+      document.getElementById('edit-timeout').value = row.timeout ?? 10;
+      document.getElementById('edit-limit').value = row.limit ?? 1000;
+      document.getElementById('edit-reply-timeout-minutes').value =
+          row.replyTimeoutMinutes != null ? row.replyTimeoutMinutes : 120;
+      document.getElementById('edit-reply-timeout-notify-enabled').checked = row.replyTimeoutNotifyEnabled !== false;
+      document.getElementById('edit-notify-user-ids').value = (Array.isArray(row.notifyUserIds) ? row.notifyUserIds : []).join('\n');
+      document.getElementById('edit-sales-name').value = row.salesName || '';
+      document.getElementById('edit-sales-phone').value = row.salesPhone || '';
+      document.getElementById('edit-sales-service-phone').value = row.servicePhone || '';
+      document.getElementById('edit-sales-wechat').value = row.salesWechat || '';
+      document.getElementById('edit-sales-note').value = row.salesNote || '';
+      document.getElementById('edit-enabled').checked = row.enabled !== false && row.enabled !== null;
+      // 消息类型：按开发配置凭据动态渲染选项 + 显隐字段
+      renderMsgTypeOptions(row);
+      // 日报接收人：异步从名单文件回填
+      loadDailyUserids(row.corpid);
+      dlgEdit.showModal();
+    }
+
+    /** 该企业可用的消息类型（按开发配置凭据判断） */
+    function availableMsgTypes(row) {
+      const types = [];
+      const alertOk = !!row.groupInfoSecretConfigured && !!row.agentId;
+      const dailyOk = !!row.digestSecretConfigured && !!row.digestAgentId;
+      if (alertOk) types.push({ key: 'ALERT', label: '预警消息' });
+      if (dailyOk) types.push({ key: 'DAILY', label: '日报消息' });
+      return types;
+    }
+
+    /** 渲染类型复选框（仅显示有凭据的类型），并绑定显隐 */
+    function renderMsgTypeOptions(row) {
+      const box = document.getElementById('edit-msgtype-options');
+      const noneEl = document.getElementById('edit-msgtype-none');
+      if (!box) return;
+      const avail = availableMsgTypes(row);
+      // 当前选中的类型：messageTypes 为空(null=存量)→默认全选显示出来的类型
+      let selected;
+      if (row.messageTypes == null || row.messageTypes === '') {
+        selected = new Set(avail.map(t => t.key));
+      } else {
+        selected = new Set(String(row.messageTypes).split(',').map(s => s.trim()).filter(Boolean));
+      }
+      if (!avail.length) {
+        box.innerHTML = '';
+        if (noneEl) noneEl.style.display = '';
+      } else {
+        if (noneEl) noneEl.style.display = 'none';
+        box.innerHTML = avail.map(t =>
+          '<label class="checkbox-label-inline" style="margin-right:16px;">' +
+          '<input type="checkbox" class="edit-msgtype" value="' + t.key + '"' + (selected.has(t.key) ? ' checked' : '') + '> ' +
+          t.label + '</label>').join('');
+        box.querySelectorAll('.edit-msgtype').forEach(cb => {
+          cb.addEventListener('change', applyMsgTypeVisibility);
+        });
+      }
+      applyMsgTypeVisibility();
+    }
+
+    /** 按勾选显隐字段；无凭据的类型即使之前存过也不显示 */
+    function applyMsgTypeVisibility() {
+      const on = k => {
+        const cb = document.querySelector('.edit-msgtype[value="' + k + '"]');
+        return !!cb && cb.checked;
+      };
+      document.querySelectorAll('[data-msgtype]').forEach(el => {
+        el.style.display = on(el.getAttribute('data-msgtype')) ? '' : 'none';
+      });
+    }
+
+    /** 读该企业日报接收人回填到 textarea */
+    async function loadDailyUserids(corpid) {
+      const ta = document.getElementById('edit-daily-userids');
+      if (!ta) return;
+      ta.value = '';
+      if (!corpid || !currentBranchId) return;
+      try {
+        const j = await apiTd('/api/team-digest/config?branchId=' + encodeURIComponent(currentBranchId)
+          + '&corpid=' + encodeURIComponent(corpid));
+        if (j.code === 0) {
+          const rows = (j.data && j.data.recipients) || [];
+          ta.value = rows.filter(r => r.enabled !== false).map(r => r.userid).join('\n');
+        }
+      } catch (e) { /* 回填失败不阻断编辑 */ }
+    }
+
+    document.getElementById('dlg-edit-save').onclick = async () => {
+      const id = document.getElementById('edit-id').value;
+      if (!isDevConfigMode()) {
+        const nm = document.getElementById('edit-name').value.trim();
+        if (!nm) {
+          toast('请填写显示名称', false);
+          return;
+        }
+        const payloadOps = {
+          name: nm,
+          replyTimeoutMinutes: Math.min(
+              525600,
+              Math.max(1, Number(document.getElementById('edit-reply-timeout-minutes').value) || 120)),
+          replyTimeoutNotifyEnabled: document.getElementById('edit-reply-timeout-notify-enabled').checked,
+          notifyUserIds: parseNotifyUserIds(document.getElementById('edit-notify-user-ids').value),
+          salesName: document.getElementById('edit-sales-name').value.trim(),
+          salesPhone: document.getElementById('edit-sales-phone').value.trim(),
+          servicePhone: document.getElementById('edit-sales-service-phone').value.trim(),
+          salesWechat: document.getElementById('edit-sales-wechat').value.trim(),
+          salesNote: document.getElementById('edit-sales-note').value.trim(),
+          messageTypes: Array.from(document.querySelectorAll('.edit-msgtype:checked')).map(cb => cb.value).join(','),
+        };
+        try {
+          await apiCfg(API.cfgOpsPut(id), { method: 'PUT', body: JSON.stringify(payloadOps) });
+          // 另存日报接收人（仅当有 DAILY 选项且勾中）
+          const dailyCb = document.querySelector('.edit-msgtype[value="DAILY"]');
+          if (dailyCb && dailyCb.checked) {
+            const corp = document.getElementById('edit-corpid').value.trim();
+            const raw = document.getElementById('edit-daily-userids').value || '';
+            const seen = new Set();
+            const recipients = [];
+            raw.split(/[\n\r,，;；\s]+/).map(s => s.trim()).filter(Boolean).forEach(uid => {
+              if (seen.has(uid)) return;
+              seen.add(uid);
+              recipients.push({ role: 'MANAGER', userid: uid, enabled: true });
+            });
+            if (corp) {
+              await fetch('/api/team-digest/recipients?corpid=' + encodeURIComponent(corp), {
+                method: 'POST', headers: withAuthHeaders({ method: 'POST' }), body: JSON.stringify(recipients)
+              });
+            }
+          }
+          toast('已保存');
+          dlgEdit.close();
+          loadConfigs();
+        } catch (e) {
+          toast(e.message, false);
+        }
+        return;
+      }
+      const payload = {
+        name: document.getElementById('edit-name').value.trim(),
+        corpid: document.getElementById('edit-corpid').value.trim(),
+        agentId: document.getElementById('edit-agent-id').value.trim(),
+        groupJumpHost: document.getElementById('edit-group-jump-host').value.trim(),
+        digestAgentId: document.getElementById('edit-digest-agent-id').value.trim(),
+        timeout: Number(document.getElementById('edit-timeout').value) || 10,
+        limit: Number(document.getElementById('edit-limit').value) || 1000,
+        replyTimeoutMinutes: Math.min(
+            525600,
+            Math.max(1, Number(document.getElementById('edit-reply-timeout-minutes').value) || 120)),
+        replyTimeoutNotifyEnabled: document.getElementById('edit-reply-timeout-notify-enabled').checked,
+        notifyUserIds: parseNotifyUserIds(document.getElementById('edit-notify-user-ids').value),
+        salesName: document.getElementById('edit-sales-name').value.trim(),
+        salesPhone: document.getElementById('edit-sales-phone').value.trim(),
+        servicePhone: document.getElementById('edit-sales-service-phone').value.trim(),
+        salesWechat: document.getElementById('edit-sales-wechat').value.trim(),
+        salesNote: document.getElementById('edit-sales-note').value.trim(),
+        enabled: document.getElementById('edit-enabled').checked,
+        messageTypes: Array.from(document.querySelectorAll('.edit-msgtype:checked')).map(cb => cb.value).join(','),
+      };
+      const dsec = document.getElementById('edit-digest-secret').value;
+      if (dsec.trim()) payload.digestSecret = dsec;
+
+      const sec = document.getElementById('edit-session-archive-secret').value;
+      if (sec.trim()) payload.sessionArchiveSecret = sec;
+
+      const clearGroup = document.getElementById('edit-clear-group-info-secret').checked;
+      if (clearGroup) {
+        payload.groupInfoSecret = '';
+      } else {
+        const gsec = document.getElementById('edit-group-info-secret').value;
+        if (gsec.trim()) payload.groupInfoSecret = gsec;
+      }
+
+      const clearPem = document.getElementById('edit-clear-private-key-pem').checked;
+      const pemEdit = document.getElementById('edit-private-key-pem').value.trim();
+      if (clearPem) {
+        payload.privateKeyPem = '';
+      } else if (pemEdit) {
+        if (!pemEdit.includes('BEGIN') || !pemEdit.includes('PRIVATE KEY')) {
+          toast('RSA 私钥 PEM 似乎不完整（需含 BEGIN…PRIVATE KEY 行）', false);
+          return;
+        }
+        payload.privateKeyPem = pemEdit;
+      }
+
+      try {
+        await apiCfg(API.cfgPut(id), { method: 'PUT', body: JSON.stringify(payload) });
+        toast('已保存');
+        dlgEdit.close();
+        loadConfigs();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    };
+
+    /* ----- 敏感词 ----- */
+    let lastWords = [];
+
+    async function loadSensitive() {
+      try {
+        const conf = await apiSw(API.swConf());
+        const meta = conf.data || {};
+        document.querySelector('#sw-meta .stat strong').textContent = meta.count ?? '0';
+        document.getElementById('sw-path').textContent = meta.filePath || '—';
+
+        const listRes = await apiSw(API.swList());
+        lastWords = listRes.data || [];
+        renderWords(lastWords);
+      } catch (e) {
+        document.getElementById('word-container').innerHTML =
+          `<div class="empty">加载失败：${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function renderWords(words) {
+      const box = document.getElementById('word-container');
+      if (!words.length) {
+        box.innerHTML = '<div class="empty">词库为空。</div>';
+        return;
+      }
+      box.innerHTML = '<div class="word-list">' + words.map((w) =>
+        `<label class="chip"><input type="checkbox" value="${escapeAttr(w)}"><span>${escapeHtml(w)}</span></label>`
+      ).join('') + '</div>';
+    }
+
+    document.getElementById('btn-refresh-sw').onclick = () => loadSensitive();
+
+    document.getElementById('form-batch-add').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const raw = document.getElementById('batch-words').value;
+      const lines = raw.split(/[\r\n,，]+/).map((s) => s.trim()).filter(Boolean);
+      if (!lines.length) {
+        toast('请输入至少一个词', false);
+        return;
+      }
+      try {
+        const res = await apiSw(API.swBatchAdd(), { method: 'POST', body: JSON.stringify({ words: lines }) });
+        toast(res.message || '添加完成');
+        document.getElementById('batch-words').value = '';
+        loadSensitive();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    };
+
+    document.getElementById('btn-delete-selected').onclick = async () => {
+      const sel = [...document.querySelectorAll('#word-container input[type=checkbox]:checked')]
+        .map((el) => el.value);
+      if (!sel.length) {
+        toast('请先勾选要删除的词', false);
+        return;
+      }
+      if (!confirm('确定删除选中的 ' + sel.length + ' 个词？')) return;
+      try {
+        const res = await apiSw(API.swBatchDel(), { method: 'POST', body: JSON.stringify(sel) });
+        toast(res.message || '已删除');
+        loadSensitive();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    };
+
+    document.getElementById('btn-clear-sw').onclick = async () => {
+      if (!confirm('确定清空整个敏感词库？此操作不可撤销。')) return;
+      try {
+        await apiSw(API.swClear(), { method: 'POST', body: '{}' });
+        toast('已清空');
+        loadSensitive();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    };
+
+    document.getElementById('word-container').addEventListener('dblclick', async (ev) => {
+      const chip = ev.target.closest('.chip');
+      if (!chip) return;
+      const word = chip.querySelector('input')?.value;
+      if (!word) return;
+      if (!confirm('删除「' + word + '」？')) return;
+      try {
+        await apiSw(API.swDel(), { method: 'POST', body: JSON.stringify({ word }) });
+        toast('已删除');
+        loadSensitive();
+      } catch (e) {
+        toast(e.message, false);
+      }
+    });
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/'/g, '&#39;');
+    }
+
+    /* ----- 会话查询（存档入库） ----- */
+    const ARCHIVE_PAGE_SIZE = 20;
+    let archivePage = 1;
+    let archiveTotal = 0;
+
+    const ARC_DATE_FIELDS = ['arc-corpid', 'arc-groupname', 'arc-keyword', 'arc-start', 'arc-end'];
+
+    // 群详情下钻时用的精确 roomid（不落在筛选框里，避免污染群名筛选）
+    let archiveDetailRoomid = null;
+
+    function archiveFilters() {
+      const pick = (id) => document.getElementById(id).value.trim();
+      return {
+        corpidKey: pick('arc-corpid'),
+        groupName: pick('arc-groupname'),
+        keyword: pick('arc-keyword'),
+        startDate: pick('arc-start'),
+        endDate: pick('arc-end'),
+        roomid: archiveDetailRoomid,
+      };
+    }
+
+    function archiveRoleLabel(role) {
+      if (role === 'EXTERNAL') return '客户';
+      if (role === 'INTERNAL') return '员工';
+      return role || '未知';
+    }
+
+    async function loadArchive(page) {
+      const target = page || 1;
+      const filters = archiveFilters();
+      filters.page = target;
+      filters.pageSize = ARCHIVE_PAGE_SIZE;
+      const tbody = document.getElementById('arc-table-body');
+      tbody.innerHTML = '<tr><td colspan="8" class="empty">加载中…</td></tr>';
+      try {
+        const { data } = await apiSw(API.archiveMessages(filters));
+        const items = (data && data.items) || [];
+        archiveTotal = (data && data.total) || 0;
+        archivePage = target;
+        renderArchive(items);
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty err">加载失败：${escapeHtml(e.message)}</td></tr>`;
+      }
+      document.getElementById('arc-total').textContent = String(archiveTotal);
+      document.getElementById('arc-cur-page').textContent = String(archivePage);
+      document.getElementById('arc-page-total').textContent = String(archiveTotal);
+    }
+
+    function renderArchive(items) {
+      const tbody = document.getElementById('arc-table-body');
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty">暂无数据。请确认已开启「会话存档入库」并已拉取消息。</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map((m) => {
+        // 有群名显群名，拿不到回退群 ID（保住下钻入口）
+        const groupLabel = (m.groupName && m.groupName.trim()) ? m.groupName.trim() : m.roomid;
+        const roomCell = m.roomid
+          ? '<span class="arc-room-link" data-roomid="' + escapeAttr(m.roomid) + '" data-groupname="' + escapeAttr(m.groupName || '') + '" title="查看该群全部消息">' + escapeHtml(groupLabel) + '</span>'
+          : '—';
+        return '<tr>' +
+          '<td class="mono">' + escapeHtml(fmtTime(m.msgTime)) + '</td>' +
+          '<td>' + escapeHtml(m.tenantName || m.corpid || '') + '</td>' +
+          '<td class="mono">' + roomCell + '</td>' +
+          '<td>' + escapeHtml(archiveRoleLabel(m.senderRole)) + ' ' + escapeHtml(m.senderName || m.senderId || '') + '</td>' +
+          '<td title="' + escapeAttr(m.teamBasis || '') + '">' + escapeHtml(m.ownerDeptPath || '') + '</td>' +
+          '<td>' + escapeHtml(m.msgtype || '') + '</td>' +
+          '<td class="arc-content" title="' + escapeAttr(m.content || '') + '">' + escapeHtml(m.content || '') + '</td>' +
+          '<td class="mono">' + escapeHtml(m.msgid || '') + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    document.getElementById('form-arc-filter').onsubmit = (ev) => {
+      ev.preventDefault();
+      loadArchive(1);
+    };
+    document.getElementById('btn-arc-query').onclick = () => loadArchive(1);
+    document.getElementById('btn-arc-reset').onclick = () => {
+      ARC_DATE_FIELDS.forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      loadArchive(1);
+    };
+    // 群详情视图：保存进入前的筛选，返回时恢复
+    let archiveSavedFilters = null;
+    const ARC_FILTER_IDS = ['arc-corpid', 'arc-groupname', 'arc-keyword', 'arc-start', 'arc-end'];
+
+    function setArchiveView(detail) {
+      document.getElementById('form-arc-filter').classList.toggle('arc-hidden', detail);
+      document.getElementById('arc-detail-head').classList.toggle('arc-hidden', !detail);
+    }
+
+    // 进入某群的消息详情页：清空其它筛选，按精确 roomid 查该群全部历史消息；标题群名优先，拿不到显群 ID
+    function openArchiveDetail(roomid, groupName) {
+      if (!archiveSavedFilters) {
+        archiveSavedFilters = {};
+        ARC_FILTER_IDS.forEach((id) => {
+          archiveSavedFilters[id] = document.getElementById(id).value;
+        });
+      }
+      ARC_FILTER_IDS.forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      archiveDetailRoomid = roomid;
+      document.getElementById('arc-detail-title').textContent = (groupName && groupName.trim()) ? groupName : roomid;
+      setArchiveView(true);
+      loadArchive(1);
+    }
+
+    function closeArchiveDetail() {
+      archiveDetailRoomid = null;
+      setArchiveView(false);
+      if (archiveSavedFilters) {
+        ARC_FILTER_IDS.forEach((id) => {
+          document.getElementById(id).value = archiveSavedFilters[id] || '';
+        });
+        archiveSavedFilters = null;
+      }
+      loadArchive(1);
+    }
+
+    // 点结果表格里的群 ID：下沉到该群消息详情页
+    document.getElementById('arc-table-body').addEventListener('click', (ev) => {
+      const link = ev.target.closest('.arc-room-link');
+      if (!link) return;
+      const roomid = link.getAttribute('data-roomid');
+      if (!roomid) return;
+      openArchiveDetail(roomid, link.getAttribute('data-groupname'));
+    });
+    document.getElementById('btn-arc-detail-back').onclick = () => closeArchiveDetail();
+    document.getElementById('btn-arc-detail-export').onclick = () => {
+      downloadExport(API.archiveExport(archiveFilters()));
+    };
+    document.getElementById('btn-arc-prev').onclick = () => {
+      if (archivePage <= 1) return;
+      loadArchive(archivePage - 1);
+    };
+    document.getElementById('btn-arc-next').onclick = () => {
+      const maxPage = Math.max(1, Math.ceil(archiveTotal / ARCHIVE_PAGE_SIZE));
+      if (archivePage >= maxPage) return;
+      loadArchive(archivePage + 1);
+    };
+    document.getElementById('btn-arc-export').onclick = () => {
+      downloadExport(API.archiveExport(archiveFilters()));
+    };
+
+    /* ----- 客户群监控 ----- */
+    const GM_PAGE_SIZE = 20;
+    let gmPage = 1;
+    let gmTotal = 0;
+
+    function gmTime(v) {
+      if (!v) return '—';
+      try {
+        return fmtTime(v);
+      } catch (e) {
+        return String(v);
+      }
+    }
+
+    function gmFilters() {
+      return {
+        corpidKey: document.getElementById('gm-corpid').value.trim(),
+        name: document.getElementById('gm-name').value.trim(),
+        owner: document.getElementById('gm-owner').value.trim(),
+        createStart: document.getElementById('gm-cstart').value,
+        createEnd: document.getElementById('gm-cend').value,
+        branchId: currentBranchId || '',
+      };
+    }
+
+    async function loadGmGroups(page) {
+      const target = page || 1;
+      const f = gmFilters();
+      f.page = target;
+      f.pageSize = GM_PAGE_SIZE;
+      const tbody = document.getElementById('gm-table-body');
+      tbody.innerHTML = '<tr><td colspan="8" class="empty">加载中…</td></tr>';
+      try {
+        const { data } = await apiSw(API.gmGroups(f));
+        const items = (data && data.items) || [];
+        gmTotal = (data && data.total) || 0;
+        gmPage = target;
+        renderGmGroups(items);
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty err">加载失败：${escapeHtml(e.message)}</td></tr>`;
+      }
+      document.getElementById('gm-cur-page').textContent = String(gmPage);
+      document.getElementById('gm-page-total').textContent = String(gmTotal);
+    }
+
+    async function loadGmStats() {
+      try {
+        const { data } = await apiSw(API.gmStats(currentBranchId || ''));
+        document.getElementById('gm-total').textContent = String((data && data.total) || 0);
+        document.getElementById('gm-monitored').textContent = String((data && data.monitored) || 0);
+        document.getElementById('gm-uncovered').textContent = String((data && data.uncovered) || 0);
+        document.getElementById('gm-permission-blind').textContent = String((data && data.permissionBlind) || 0);
+        const ref = document.getElementById('gm-archive-ref');
+        if (ref) ref.textContent = String((data && data.archiveRef) || 0);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderGmGroups(items) {
+      const tbody = document.getElementById('gm-table-body');
+      if (!items.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="8" class="empty">暂无数据。请先点击「立即扫描」，或等待定时扫描（默认每天 03:07）。</td></tr>';
+        return;
+      }
+      const scanned = items.find((g) => g.lastScanAt);
+      document.getElementById('gm-scanned').textContent = scanned ? gmTime(scanned.lastScanAt) : '—';
+      tbody.innerHTML = items
+        .map(
+          (g) =>
+            '<tr>' +
+            '<td title="' + escapeAttr(g.name || '') + '">' + escapeHtml(g.name || '（未命名）') + '</td>' +
+            '<td class="mono">' + escapeHtml(g.chatId || '—') + '</td>' +
+            '<td>' + escapeHtml(g.corpid || '') + '</td>' +
+            '<td>' + escapeHtml(g.owner || '—') + '</td>' +
+            '<td class="mono">' + escapeHtml(gmTime(g.createTime)) + '</td>' +
+            '<td>' + escapeHtml(g.memberCount != null ? String(g.memberCount) : '—') + '</td>' +
+            '<td class="mono">' + escapeHtml(gmTime(g.firstSeenAt)) + '</td>' +
+            '<td><button type="button" class="ghost small" data-gm-chat="' +
+            escapeAttr(g.chatId || '') +
+            '">成员</button></td>' +
+            '</tr>'
+        )
+        .join('');
+    }
+
+    document.getElementById('gm-table-body').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-gm-chat]');
+      if (!btn) return;
+      openGmMembers(btn.getAttribute('data-gm-chat'));
+    });
+
+    function gmMemberType(t) {
+      if (t === 2) return '外部联系人';
+      if (t === 1) return '企业成员';
+      return '未知';
+    }
+
+    async function openGmMembers(chatId) {
+      if (!chatId) return;
+      const dlg = document.getElementById('dlg-gm-members');
+      const title = document.getElementById('gm-members-title');
+      const body = document.getElementById('gm-members-body');
+      title.textContent = '群 ID：' + chatId;
+      body.innerHTML = '<tr><td colspan="4" class="empty">加载中…</td></tr>';
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      try {
+        const { data } = await apiSw(API.gmMembers(chatId));
+        const items = (data && data.items) || [];
+        if (!items.length) {
+          body.innerHTML = '<tr><td colspan="4" class="empty">该群暂无成员记录。</td></tr>';
+          return;
+        }
+        body.innerHTML = items
+          .map(
+            (m) =>
+              '<tr>' +
+              '<td class="mono">' + escapeHtml(m.userid || '—') + '</td>' +
+              '<td>' + escapeHtml(gmMemberType(m.type)) + '</td>' +
+              '<td class="mono">' + escapeHtml(gmTime(m.joinTime)) + '</td>' +
+              '<td class="mono">' + escapeHtml(m.invitorUserid || '—') + '</td>' +
+              '</tr>'
+          )
+          .join('');
+      } catch (e) {
+        body.innerHTML = `<tr><td colspan="4" class="empty err">加载失败：${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    document.getElementById('dlg-gm-members-close').onclick = () => {
+      document.getElementById('dlg-gm-members').close();
+    };
+
+    document.getElementById('form-gm-filter').onsubmit = (ev) => {
+      ev.preventDefault();
+      loadGmGroups(1);
+    };
+    document.getElementById('btn-gm-query').onclick = () => loadGmGroups(1);
+    document.getElementById('btn-gm-reset').onclick = () => {
+      ['gm-corpid', 'gm-name', 'gm-owner', 'gm-cstart', 'gm-cend'].forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      loadGmGroups(1);
+    };
+    document.getElementById('btn-gm-prev').onclick = () => {
+      if (gmPage <= 1) return;
+      loadGmGroups(gmPage - 1);
+    };
+    document.getElementById('btn-gm-next').onclick = () => {
+      const maxPage = Math.max(1, Math.ceil(gmTotal / GM_PAGE_SIZE));
+      if (gmPage >= maxPage) return;
+      loadGmGroups(gmPage + 1);
+    };
+
+    document.getElementById('form-gm-account').onsubmit = (ev) => {
+      ev.preventDefault();
+      loadGmAccountGroups();
+    };
+    document.getElementById('btn-gm-acct-query').onclick = () => loadGmAccountGroups();
+
+    async function loadGmAccountGroups() {
+      const userId = document.getElementById('gm-userid').value.trim();
+      const tbody = document.getElementById('gm-acct-table-body');
+      if (!userId) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">请先输入员工 userid。</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">加载中…</td></tr>';
+      try {
+        const { data } = await apiSw(API.gmAccountGroups(userId));
+        const items = (data && data.items) || [];
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="empty">该员工当前不在任何已监控的客户群中。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = items
+          .map(
+            (g) =>
+              '<tr>' +
+              '<td>' + escapeHtml(g.name || '（未命名）') + '</td>' +
+              '<td class="mono">' + escapeHtml(g.chatId || '—') + '</td>' +
+              '<td>' + escapeHtml(g.corpid || '') + '</td>' +
+              '<td class="mono">' + escapeHtml(gmTime(g.createTime)) + '</td>' +
+              '<td>' + escapeHtml(g.memberCount != null ? String(g.memberCount) : '—') + '</td>' +
+              '</tr>'
+          )
+          .join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty err">加载失败：${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    document.getElementById('btn-gm-scan').onclick = async () => {
+      const btn = document.getElementById('btn-gm-scan');
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '扫描中…';
+      try {
+        const body = await apiSw(API.gmScan(), { method: 'POST' });
+        loadGmStats();
+        loadGmGroups(1);
+        if (body && body.code === 0) {
+          btn.textContent = '已触发，稍后刷新';
+        } else {
+          alert((body && body.message) || '已提交扫描请求');
+          btn.textContent = oldText;
+        }
+      } catch (e) {
+        alert('触发失败：' + e.message);
+        btn.textContent = oldText;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    // ===== 告警记录（敏感词命中 / 群内超时未回复） =====
+    let nrPage = 1;
+    let nrTotal = 0;
+    let nrView = 'detail'; // 'detail' 明细 | 'group' 按群统计
+
+    function nrFilters() {
+      return {
+        corpid: document.getElementById('nr-corpid').value.trim(),
+        recordType: document.getElementById('nr-type').value,
+        replied: document.getElementById('nr-replied').value,
+        keyword: document.getElementById('nr-keyword').value.trim(),
+        startDate: document.getElementById('nr-start').value,
+        endDate: document.getElementById('nr-end').value,
+      };
+    }
+
+    function nrTypeText(t) {
+      if (t === 'reply_timeout') return '超时未回复';
+      if (t === 'sensitive_hit') return '敏感词命中';
+      return t || '—';
+    }
+
+    /** 首次进入时默认「最近 7 天」，避免一次性读取全部流水（保留期内可达上万条）。 */
+    function nrDefaultRange() {
+      const s = document.getElementById('nr-start');
+      const e = document.getElementById('nr-end');
+      if (s.value || e.value) return;
+      const end = new Date();
+      const start = new Date();
+      start.setDate(start.getDate() - 6);
+      const fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      s.value = fmt(start);
+      e.value = fmt(end);
+    }
+
+    /** 刷新顶部 4 张闭环指标卡（明细/按群统计两视图共用，口径一致）。 */
+    function nrUpdateClosureCards(st, retentionDays) {
+      st = st || {};
+      const withData = (st.repliedCount || 0) + (st.unrepliedCount || 0);
+      document.getElementById('nr-closure-rate').textContent = withData > 0
+        ? st.closureRate + '%（' + st.repliedCount + '/' + withData + '）'
+        : '—';
+      document.getElementById('nr-latency').textContent = (st.repliedCount || 0) > 0
+        ? st.medianLatencyMinutes + ' 分钟'
+        : '—';
+      document.getElementById('nr-overtime').textContent = (st.medianOvertimeMinutes || 0) > 0
+        ? st.medianOvertimeMinutes + ' 分钟'
+        : '—';
+      document.getElementById('nr-retention').textContent = retentionDays ? retentionDays + ' 天' : '—';
+    }
+
+    async function loadNrRecords(page) {
+      nrPage = page || 1;
+      const tbody = document.getElementById('nr-table-body');
+      tbody.innerHTML = '<tr><td colspan="9" class="empty">加载中…</td></tr>';
+      try {
+        const f = nrFilters();
+        const { data } = await apiSw(API.nrQuery(Object.assign({}, f, { page: nrPage, pageSize: 20 })));
+        const items = (data && data.items) || [];
+        nrTotal = (data && data.total) || 0;
+        document.getElementById('nr-total').textContent = String(nrTotal);
+        document.getElementById('nr-timeout').textContent = String((data && data.timeoutCount) || 0);
+        document.getElementById('nr-sensitive').textContent = String((data && data.sensitiveCount) || 0);
+        nrUpdateClosureCards(data && data.closureStats, data && data.retentionDays);
+        document.getElementById('nr-cur-page').textContent = String((data && data.page) || nrPage);
+        document.getElementById('nr-page-total').textContent = String(nrTotal);
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="empty">当前筛选条件下没有告警记录。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = items
+          .map((r) => {
+            const hits = r.hits && r.hits.length ? r.hits.join('、') : '';
+            const summary = r.textSummary || '';
+            const ok = r.notifySendOk === true;
+            const users = r.notifyUserIds && r.notifyUserIds.length ? r.notifyUserIds.join('、') : '';
+            const repliedCell = r.replied === true
+              ? '已回复' + (r.repliedAt ? '<br><span class="mono muted">' + escapeHtml(r.repliedAt) + '</span>' : '')
+              : r.replied === false ? '未回复' : '—';
+            const latencyCell = (r.replyLatencyMinutes != null
+              ? escapeHtml(r.replyLatencyMinutes + ' 分钟')
+              : '—') +
+              (r.overtimeMinutes != null
+                ? '<br><span class="mono muted">告警时超时 ' + escapeHtml(r.overtimeMinutes) + ' 分</span>'
+                : '');
+            return (
+              '<tr>' +
+              '<td class="mono">' + escapeHtml(r.time || '—') + '</td>' +
+              '<td>' + escapeHtml(r.tenantName || r.corpid || '—') + '</td>' +
+              '<td>' + escapeHtml(r.groupName || '（未命名）') + '</td>' +
+              '<td>' + escapeHtml(nrTypeText(r.recordType)) + '</td>' +
+              '<td>' + (ok ? '成功' : '<span class="err">失败</span>') + '</td>' +
+              '<td>' + escapeHtml(r.replyTimeoutMinutes != null ? r.replyTimeoutMinutes + ' 分钟' : '—') + '</td>' +
+              '<td>' + repliedCell + '</td>' +
+              '<td>' + latencyCell + '</td>' +
+              '<td><details><summary>查看</summary><div>' +
+              (summary ? '<div><strong>消息摘要：</strong>' + escapeHtml(summary) + '</div>' : '') +
+              (hits ? '<div><strong>命中敏感词：</strong>' + escapeHtml(hits) + '</div>' : '') +
+              (r.alertTime ? '<div><strong>告警发出：</strong>' + escapeHtml(r.alertTime) + '</div>' : '') +
+              (r.overtimeMinutes != null ? '<div><strong>告警时已超时：</strong>' + escapeHtml(r.overtimeMinutes + ' 分钟') + '</div>' : '') +
+              (r.repliedAt ? '<div><strong>员工回复：</strong>' + escapeHtml(r.repliedAt) + '</div>' : '') +
+              '<div class="mono"><strong>群 ID：</strong>' + escapeHtml(r.roomId || '—') + '</div>' +
+              (users ? '<div><strong>通知成员：</strong>' + escapeHtml(users) + '</div>' : '') +
+              '</div></details></td>' +
+              '</tr>'
+            );
+          })
+          .join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty err">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+      }
+    }
+
+    document.getElementById('form-nr-filter').onsubmit = (ev) => {
+      ev.preventDefault();
+      if (nrView === 'group') loadNrGroupStats();
+      else loadNrRecords(1);
+    };
+    document.getElementById('btn-nr-reset').onclick = () => {
+      document.getElementById('nr-corpid').value = '';
+      document.getElementById('nr-type').value = '';
+      document.getElementById('nr-replied').value = '';
+      document.getElementById('nr-start').value = '';
+      document.getElementById('nr-end').value = '';
+      document.getElementById('nr-keyword').value = '';
+      if (nrView === 'group') loadNrGroupStats();
+      else loadNrRecords(1);
+    };
+    document.getElementById('btn-nr-7d').onclick = () => {
+      nrDefaultRange();
+      if (nrView === 'group') loadNrGroupStats();
+      else loadNrRecords(1);
+    };
+    document.getElementById('btn-nr-prev').onclick = () => {
+      if (nrPage > 1) loadNrRecords(nrPage - 1);
+    };
+    document.getElementById('btn-nr-next').onclick = () => loadNrRecords(nrPage + 1);
+    document.getElementById('btn-nr-export').onclick = () => {
+      // 导出跟随当前视图：按群统计视图导出按群汇总表，明细视图导出逐条明细
+      downloadExport(nrView === 'group'
+        ? API.nrGroupStatsExport(nrFilters())
+        : API.nrExport(nrFilters()));
+    };
+
+    // ---- 明细 / 按群统计 视图切换 ----
+    const NR_LABELS_DETAIL = ['筛选结果', '超时未回复', '敏感词命中'];
+    const NR_LABELS_GROUP = ['告警群数', '超时告警群数', '敏感词命中群数'];
+
+    function nrSetView(view) {
+      nrView = view;
+      const isGroup = view === 'group';
+      document.getElementById('nr-detail-block').hidden = isGroup;
+      document.getElementById('nr-group-block').hidden = !isGroup;
+      document.getElementById('btn-nr-view-detail').className = isGroup ? 'ghost' : 'primary';
+      document.getElementById('btn-nr-view-group').className = isGroup ? 'primary' : 'ghost';
+      // 顶部统计卡：明细=条数口径，按群统计=群数口径（前 3 张卡换标签，其余闭环指标共用）
+      const labels = isGroup ? NR_LABELS_GROUP : NR_LABELS_DETAIL;
+      document.querySelectorAll('#nr-meta .stat span').forEach((el, i) => {
+        if (i < 3) el.textContent = labels[i];
+      });
+      if (isGroup) loadNrGroupStats();
+      else loadNrRecords(1);
+    }
+    document.getElementById('btn-nr-view-detail').onclick = () => nrSetView('detail');
+    document.getElementById('btn-nr-view-group').onclick = () => nrSetView('group');
+
+    async function loadNrGroupStats() {
+      const tbody = document.getElementById('nr-group-table-body');
+      tbody.innerHTML = '<tr><td colspan="8" class="empty">加载中…</td></tr>';
+      try {
+        const { data } = await apiSw(API.nrGroupStats(nrFilters()));
+        const items = (data && data.items) || [];
+        // 顶部统计卡按群口径刷新（切换回明细时由 loadNrRecords 覆盖回条数口径）
+        document.getElementById('nr-total').textContent = String(items.length);
+        document.getElementById('nr-timeout').textContent = String(items.filter((g) => (g.timeoutCount || 0) > 0).length);
+        document.getElementById('nr-sensitive').textContent = String(items.filter((g) => (g.sensitiveCount || 0) > 0).length);
+        // 闭环指标卡同样跟随筛选刷新（此前遗漏，导致切日期后停留在旧值）
+        nrUpdateClosureCards(data && data.closureStats, data && data.retentionDays);
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty">当前筛选条件下没有告警记录。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = items
+          .map((g) =>
+            '<tr>' +
+            '<td>' + escapeHtml(g.groupName || '（未命名）') + '</td>' +
+            '<td>' + escapeHtml(g.tenantName || g.corpid || '—') + '</td>' +
+            '<td class="mono">' + g.timeoutCount + '</td>' +
+            '<td class="mono">' + g.sensitiveCount + '</td>' +
+            '<td class="mono"><strong>' + g.totalCount + '</strong></td>' +
+            '<td class="mono">' + escapeHtml(g.firstAlertTime || '—') + '</td>' +
+            '<td class="mono">' + escapeHtml(g.lastAlertTime || '—') + '</td>' +
+            '<td class="mono">' + (g.maxOvertimeMinutes != null ? g.maxOvertimeMinutes : '—') + '</td>' +
+            '</tr>'
+          )
+          .join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty err">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+      }
+    }
+
+    // 等整个文档（含下方 login-overlay 节点）解析完成后再绑定表单并触发登录鉴权，
+    // 否则 getElementById('login-overlay' / 'login-form') 为 null：登录框不弹出、点了登录又刷新重载。
+    function bootUi() {
+      bindLoginForm();
+      bootAuth();
+    }
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bootUi);
+    } else {
+      bootUi();
+    }
+  </script>
+
+  <div class="login-overlay" id="login-overlay">
+    <form class="login-card" id="login-form" autocomplete="on">
+      <h2>登录</h2>
+      <p class="login-hint">请输入账号密码以访问管理台</p>
+      <label for="login-username">账号</label>
+      <input type="text" id="login-username" autocomplete="username" placeholder="用户名" autofocus>
+      <label for="login-password">密码</label>
+      <input type="password" id="login-password" autocomplete="current-password" placeholder="密码">
+      <div class="login-error" id="login-error"></div>
+      <button type="submit" class="primary" id="login-submit">登录</button>
+    </form>
+  </div>
+</body>
+</html>

@@ -1,0 +1,171 @@
+server:
+  port: 8866
+
+# 多租户会话存档：每个启用企业在每分钟第 0 秒各有一个 Cron；默认调度线程数为 1 会依次排队执行，
+# 前一个企业拉取批次较多时，后面的企业会长时间轮不到。请按需调大（建议 ≥ 启用企业数）。
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 16
+
+wework:
+  branch:
+    store-path: data/branch-companies.json
+  config:
+    store-path: data/wework-configs.json
+  sensitive-notify:
+    # 敏感词 / 超时等企微告警本地流水目录（每企业一个文件：{corpid}_notify.jsonl）
+    records-dir: data/sensitive-notify-records
+    # 流水仅保留最近 N 天（按每行 JSON 的 time 字段）；≤0 表示不裁剪
+    retention-days: 31
+    # 超时告警闭环统计生效日：早于该日期的历史告警视为「无闭环数据」（页面显示 —，不计入闭环率分母）
+    closure-since: 2026-11-24
+  reply-timeout:
+    enabled: true
+    # 客户群「客户末条消息后」SLA 状态文件目录（每企业微信一个文件：{corpid}_sla.json）
+    state-dir: data/reply-timeout-sla
+    # 60011 等原因拿不到群名的群：false=静默跳过（漏报，仅计数）；true=降级告警（正文标注「群名获取受限+roomid」）
+    notify-without-group-name: false
+    # 超时预警联动：命中超时且应用消息发出后，同时把下面的话术写入机器人发件箱，由客户端发进客户群
+    # 前提：wework.bot-agent.enabled=true 且客户端（Mac / Windows）已配置同一 token
+    group-notice-enabled: true
+    # 安抚话术模板，支持 {groupName} 群名、{minutes} 超时阈值占位符；留空则不联动
+    group-notice-content: "您好，您的消息已收到，我们正在为您处理，稍后会有同事在群里跟进。"
+  qa:
+    # 问答库灰度门槛：true=只给「所属团队（含继承上级）配了档案」的群发机器人消息，没配的不发；
+    # 全面推行时改成 false 并重启即可，不用改代码。被拦的群在路由日志记 TEAM_NOT_CONFIGURED。
+    team-gate:
+      enabled: true
+    # L2 影子问答：模型网关主备 failover（设计见 docs/llm-gateway-resilience-design.md）
+    # 生产实际值在服务器的 application.yml + .env.qa 里；此处为模板，默认全关。
+    l2-shadow:
+      # 主端点（生产走 .env.qa 的 QA_LLM_BASE_URL 注入，隧道网关）
+      base-url: ${QA_LLM_BASE_URL:http://127.0.0.1:18081/v1}
+      api-key: ${QA_LLM_API_KEY:}
+      model: ${QA_LLM_MODEL:deepseek-v4-flash}
+      embedding-api-key: ${SILICONFLOW_API_KEY:}
+      # failover 总开关：填了备用地址且置 true 才生效
+      failover-enabled: false
+      fallback-base-url: ""
+      fallback-api-key: ${SILICONFLOW_API_KEY:}
+      # 备用模型与主端点同款，切换前后质量一致
+      fallback-model: ${QA_FALLBACK_MODEL:deepseek-ai/DeepSeek-V4-Flash}
+      failover-threshold: 3
+      failover-cooldown-minutes: 10
+      failover-probe-interval-ms: 60000
+      # 告警走 Server酱 Turbo（HTTPS，绕开被封的 SMTP 端口）；SendKey 只从环境变量注入
+      # 未配置则只写日志不推送
+      serverchan-sendkey: ${SERVERCHAN_SENDKEY:}
+      alert-title-prefix: QwMonitor
+      # token 计量 jsonl 目录
+      usage-log-dir: data/qa-llm-usage
+  bot-agent:
+    # Mac 端机器人（RPA）发件箱：后端登记待发消息，Mac 端轮询 /api/bot/outbox 取走并发送
+    enabled: true
+    # Mac 端轮询脚本的共享 token（请求头 X-Bot-Token），必须改成随机串；留空则接口全部拒绝
+    token: ""
+    # 发件箱落盘目录（outbox.json）
+    outbox-dir: data/bot-outbox
+    # 任务被取走后的租约时长（秒），超时未回执自动退回待发
+    claim-lease-seconds: 60
+    # 已完成任务保留天数
+    retention-days: 7
+    # 单次轮询最多下发条数，默认 1 条，便于精确控制发送节奏
+    max-batch-size: 1
+    # 同一客户群两次发送最小间隔（秒）
+    min-interval-same-room-seconds: 2
+    # 跨客户群两次发送最小间隔（秒）
+    min-interval-cross-room-seconds: 4
+    # 每分钟最多发送条数
+    max-per-minute: 20
+    # 每小时最多发送条数
+    max-per-hour: 200
+  team-digest:
+    # 团队负责人工作日播报（团队维度 + 企微维度）。名单在后台配置页维护（只填 userid）。
+    # 默认关闭：名单配好、预览确认后再改 true 重启。
+    enabled: false
+    # 工作日播报小时（24 小时制）
+    hours: [9, 11, 13, 15, 17, 19]
+    # 周报：每周一发送上周一~周日；非工作日顺延到下一个工作日同小时
+    weekly-enabled: true
+    weekly-hour: 9
+    # 月报：每月 1 号发送上月 1 号~月末；非工作日顺延到下一个工作日同小时
+    monthly-enabled: true
+    monthly-hour: 9
+    # 名单本地存储（负责人 OWNER / 管理层 MANAGER）
+    recipients-store-path: data/team-digest-recipients.json
+    # 节假日接口（timor.tech 免费，带调休 type=3）；留空退化为周一至周五判断、且无假期汇总
+    holiday-api-url: https://timor.tech/api/holiday/info/
+    holiday-api-timeout-ms: 5000
+    holiday-cache-days: 400
+    # 邮箱通道预留（暂不实现发信；生产 25/465/587 出站被封）
+    email-enabled: false
+    email-send-url: ""
+    # 榜单快照（消息正文只留数字+链接，榜单/明细落盘供 H5 读取）
+    snapshot-dir: data/team-digest-snapshots
+    snapshot-retention-days: 31
+    # H5 榜单页对外可信域名（corpid → host，仅域名不含协议/路径）。
+    # 不同企业用各自域名/nginx 反代到本机 8866（与 group-jump 一致）；留空的企业消息降级为纯数字。
+    hosts: {}
+    # H5 页路径（nginx 反代后对外访问路径）
+    page-path: /team-digest.html
+  invalid-msg:
+    # 无效客户消息剔除（设计见 docs/invalid-msg-filter-design.md）
+    # enabled=false + shadow=true：影子模式，只记录不改告警行为；enabled=true：剔除生效
+    enabled: false
+    shadow: true
+    file-path: data/invalid-msg-rules.txt
+  sensitive-words:
+    enabled: true
+    file-path: data/sensitive-words.txt
+  http:
+    direct-api-base: https://qyapi.weixin.qq.com
+    # 分公司 Nginx 正向代理入口协议（JNI proxy / RestTemplate Proxy）
+    proxy-scheme: http
+    default-port: 80
+    # Nginx 须编译 ngx_http_proxy_connect_module；放行 HQ 源 IP；允许 CONNECT qyapi.weixin.qq.com:443
+    # 验证：curl.exe -x http://<分公司IP>:8001 -I --connect-timeout 10 https://qyapi.weixin.qq.com
+  group-monitor:
+    # 客户群监控（群创建时间 / 成员关系）：默认开启；需 archive-db.enabled=true 提供 MySQL 数据源
+    enabled: true
+    # 每天扫描一次客户群；默认每天 03:07（避开整点），可改 cron（Spring 6 字段：秒 分 时 日 月 周）
+    cron: "0 7 3 * * *"
+    # 群与群之间的等待间隔（毫秒），给企微接口限速。
+    # 扫描为「单路串行」：企微对高频并发调用会全部拒绝（60011），串行+限速才有成功率。
+    # 120ms 时约 5700 个群一轮需 12~15 分钟；设 0 表示不限速（不建议，会导致整轮失败）
+    scan-interval-ms: 120
+  finance:
+    enabled: true
+    # Linux 必填：企微「聊天内容存档」SDK 解压目录（含 libWeWorkFinanceSdk_Java.so）
+    # native-lib-dir: /opt/wework-finance-sdk
+    timeout-seconds: 10
+    # 会话内容落库（MySQL）：默认关闭，开启后才会把拉取解密的会话明文写入 chat_message 表并开放查询/导出接口
+    archive-db:
+      enabled: false
+      # 部署时替换为 PolarDB 的真实账号/密码；enabled 置 true 后生效
+      url: jdbc:mysql://127.0.0.1:3306/wecom_archive?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      # 注意：下方数据库账号/密码为生产凭据，请勿提交推送到 GitHub（仅限本地与服务器使用）
+      username: demo_user
+      password: ${ARCHIVE_DB_PASSWORD:}
+      batch-size: 500
+    # 兜底租户可选：超时回复阈值（分钟，默认 120）、通知 userid 列表
+    # reply-timeout-minutes: 120
+    # notify-user-ids: []
+    # 定时：每个「启用」企业各一路 Cron（每分钟）；配置变更后自动重建任务列表
+    schedule:
+      enabled: true
+      pull-limit: 100
+      # 单次 cron 内连续拉取的最大批次数（每批至多 pull-limit 条）。≤0 表示本分钟内一直拉到无积压（仍会在「无消息 / 本批不足 pull-limit」时结束）
+      max-pull-batches-per-tick: 0
+      # 会话 seq 落盘目录，文件名形如 {corpid}_seq.txt
+      # JSON 里没有任何启用企业时，是否仍用下面 yml 的 corpid / session-archive-secret 跑一路兜底任务
+      fallback-yaml-tenant: true
+
+# 后台登录鉴权
+app:
+  auth:
+    # 用户存储文件（与企微配置一致，本地 JSON 表）
+    store-path: data/users.json
+    # 登录会话有效期（分钟），默认 8 小时；重启服务后所有会话失效需重新登录
+    session-ttl-minutes: 480

@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>文书助手</title>
+<style>
+  :root { --accent:#2563eb; --bg:#f5f6f8; --card:#fff; --border:#e5e7eb; --ok:#059669; --warn:#d97706; --danger:#dc2626; --muted:#6b7280; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; height:100vh; }
+  body { margin:0; display:flex; flex-direction:column; font-family:system-ui,-apple-system,"PingFang SC",sans-serif; background:var(--bg); color:#111827; font-size:13px; line-height:1.6; }
+
+  /* 顶部 */
+  .topbar { flex:0 0 auto; position:sticky; top:0; z-index:10; background:var(--card); border-bottom:1px solid var(--border); }
+  .topbar .hd { display:flex; align-items:center; gap:6px; padding:8px 12px 0; }
+  .topbar .logo { width:20px; height:20px; border-radius:6px; background:var(--accent); color:#fff; display:grid; place-items:center; font-size:11px; }
+  .topbar .title { font-weight:600; font-size:13px; }
+  .topbar .who { margin-left:auto; font-size:11px; color:var(--muted); max-width:52%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tabs { display:flex; margin-top:6px; }
+  .tabs .tab { flex:1; text-align:center; padding:8px 0 9px; font-size:13px; color:var(--muted); position:relative; cursor:pointer; }
+  .tabs .tab.on { color:var(--accent); font-weight:600; }
+  .tabs .tab.on::after { content:""; position:absolute; left:50%; bottom:0; transform:translateX(-50%); width:44px; height:2px; border-radius:2px; background:var(--accent); }
+  .tabs .tab i { font-style:normal; display:inline-block; min-width:15px; height:15px; line-height:15px; padding:0 4px; border-radius:999px; background:var(--danger); color:#fff; font-size:10px; margin-left:3px; vertical-align:1px; }
+
+  /* 内容容器 */
+  .wrap { flex:1 1 auto; min-height:0; overflow-y:auto; padding:10px 10px 24px; }
+  .wrap.chat { padding:0; overflow:hidden; display:flex; flex-direction:column; }
+  .wrap.chat > #viewWork { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .wrap.chat #viewWork > .seg { margin:10px 10px 0; }
+  .wrap.chat #viewChat { flex:1; min-height:0; display:flex; flex-direction:column; }
+
+  .card { background:var(--card); border-radius:12px; padding:12px; margin-bottom:10px; }
+  h3 { font-size:12.5px; margin:0 0 8px; color:#374151; font-weight:600; }
+
+  /* 二级分段 */
+  .seg { display:flex; background:#eceef2; border-radius:9px; padding:3px; margin-bottom:10px; }
+  .seg span { flex:1; text-align:center; padding:6px 0; font-size:12.5px; color:#4b5563; border-radius:7px; cursor:pointer; transition:.15s; }
+  .seg span.on { background:#fff; color:var(--accent); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+
+  input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:9px; font-family:inherit; font-size:13px; margin-bottom:8px; background:#fff; color:#111827; outline:none; transition:border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.1); }
+  input.err, textarea.err, select.err { border-color:var(--danger); background:#fff5f5; }
+  textarea { min-height:72px; resize:vertical; line-height:1.65; }
+  label.fl { display:block; font-size:11.5px; color:var(--muted); margin-bottom:3px; }
+
+  button { font-family:inherit; font-size:13px; padding:9px 14px; border-radius:9px; border:1px solid var(--border); background:#fff; color:#374151; cursor:pointer; transition:.15s; }
+  button:active { transform:scale(.98); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.ok { background:var(--ok); color:#fff; border-color:var(--ok); }
+  button.block { width:100%; }
+  button:disabled { opacity:.55; cursor:not-allowed; transform:none; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .hint { font-size:11px; color:var(--muted); margin-top:6px; line-height:1.55; }
+  .muted { color:var(--muted); font-size:11.5px; }
+
+
+  /* 三步步骤条 */
+  .steps { display:flex; gap:6px; margin-bottom:10px; }
+  .steps span { flex:1; text-align:center; font-size:11.5px; padding:6px 0; border-radius:8px;
+                background:#eceef2; color:#6b7280; transition:.15s; }
+  .steps span.on { background:var(--accent); color:#fff; font-weight:600; }
+  .steps span.done { background:#dbeafe; color:#1d4ed8; }
+  /* 文书勾选项 */
+  .tpl { display:flex; align-items:flex-start; gap:9px; padding:9px 10px; border:1px solid var(--border);
+         border-radius:9px; margin-bottom:7px; cursor:pointer; transition:.15s; }
+  .tpl.on { border-color:var(--accent); background:#eff6ff; }
+  .tpl .bx { width:16px; height:16px; border:1px solid #cbd5e1; border-radius:4px; flex:0 0 auto;
+             margin-top:1px; display:grid; place-items:center; font-size:11px; color:#fff; line-height:1; }
+  .tpl.on .bx { background:var(--accent); border-color:var(--accent); }
+  .tpl .nm { font-size:12.5px; font-weight:600; }
+  .tpl .dg { font-size:11px; color:var(--muted); margin-top:1px; }
+  .req { color:var(--danger); }
+  details.grp { background:#fff; border-radius:12px; padding:10px 12px; margin-bottom:10px; }
+  details.grp > summary { font-size:12.5px; font-weight:600; color:#374151; cursor:pointer; list-style:none; }
+  details.grp > summary::-webkit-details-marker { display:none; }
+  details.grp > summary::after { content:"›"; float:right; color:#9ca3af; transform:rotate(90deg); }
+  details.grp[open] > summary::after { transform:rotate(-90deg); }
+  details.grp > summary + * { margin-top:8px; }
+  /* 回显区 */
+  .doc-tabs { display:flex; gap:5px; overflow-x:auto; padding-bottom:8px; margin-bottom:8px; }
+  .doc-tabs span { flex:0 0 auto; font-size:11.5px; padding:5px 10px; border-radius:999px;
+                   background:#fff; border:1px solid var(--border); color:#4b5563; cursor:pointer; white-space:nowrap; }
+  .doc-tabs span.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .pack-preview { padding:14px; max-height:50vh; overflow:auto; -webkit-overflow-scrolling:touch;
+                  font-family:"SimSun",serif; font-size:12.5px; line-height:1.75; color:#111; }
+  .pack-preview p { margin:0 0 6px; }
+  .pack-preview .doc-title { text-align:center; font-weight:bold; font-size:15px; margin:0 0 12px; letter-spacing:2px; }
+  .pack-preview .doc-party, .pack-preview .doc-h { font-weight:bold; }
+  .pack-preview .doc-sign { text-align:right; }
+  .pack-preview .doc-blank { line-height:1.75; }
+
+  /* ---------- 纯会话 ---------- */
+  .msgs { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 10px 6px; }
+  .bubble { max-width:86%; padding:9px 12px; border-radius:14px; margin-bottom:10px; font-size:13px; word-break:break-word; animation:pop .18s ease-out; }
+  @keyframes pop { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+  .bubble.user { margin-left:auto; background:var(--accent); color:#fff; border-bottom-right-radius:4px; white-space:pre-wrap; }
+  .bubble.bot { background:#fff; border:1px solid var(--border); border-bottom-left-radius:4px; color:#111827; }
+  .bubble.bot .lead { white-space:pre-wrap; }
+  .bubble.bot .sub { margin-top:6px; font-size:12px; color:var(--muted); line-height:1.6; white-space:pre-wrap; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+  .chip { background:#eff6ff; color:#1e40af; border-radius:999px; padding:3px 10px; font-size:11.5px; }
+  .chip.pick { cursor:pointer; background:#fff; border:1px solid var(--accent); color:var(--accent); padding:6px 12px; }
+  .chip.miss { background:#fef2f2; color:#b91c1c; }
+  .bub-btn { display:block; width:100%; margin-top:10px; padding:10px 0; border-radius:10px; font-size:13.5px;
+             background:var(--ok); color:#fff; border:1px solid var(--ok); }
+  .bub-btn.prev { background:#fff; color:var(--accent); border:1px solid var(--accent); margin-bottom:0; }
+  .bub-btn.prev + .bub-btn { margin-top:8px; }
+  .typing { display:inline-flex; gap:3px; align-items:center; height:8px; }
+  .typing i { width:5px; height:5px; border-radius:50%; background:#c7cbd3; animation:blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay:.2s; }
+  .typing i:nth-child(3) { animation-delay:.4s; }
+  @keyframes blink { 0%,60%,100% { opacity:.3; } 30% { opacity:1; } }
+
+  .chatbar { flex:0 0 auto; display:flex; gap:8px; align-items:flex-end;
+             padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));
+             background:#fff; border-top:1px solid var(--border); }
+  .chatbar textarea { flex:1; margin:0; min-height:38px; max-height:96px; border-radius:19px; padding:9px 14px; resize:none; }
+  .chatbar button { flex:0 0 auto; border-radius:19px; padding:9px 17px; }
+
+  /* 列表 */
+  .item { background:var(--card); border:1px solid var(--border); border-radius:11px; padding:11px; margin-bottom:8px; cursor:pointer; }
+  .item:active { background:#fafbfc; }
+  .item .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .no { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; color:var(--muted); }
+  .st { font-size:11px; padding:2px 9px; border-radius:999px; flex:0 0 auto; }
+  .st.PENDING { background:#eff6ff; color:var(--accent); }
+  .st.APPROVED,.st.DELIVERED { background:#ecfdf5; color:var(--ok); }
+  .st.REJECTED { background:#fef2f2; color:var(--danger); }
+  .st.DRAFT { background:#fffbeb; color:var(--warn); }
+  .type { font-weight:600; margin:5px 0 2px; font-size:13px; }
+  .warnbox { background:#fef2f2; color:#b91c1c; border-radius:8px; padding:8px 10px; font-size:12px; margin:8px 0; }
+  .empty { text-align:center; color:#9ca3af; padding:28px 0; font-size:12.5px; }
+  .hide { display:none !important; }
+
+  /* 正文预览 */
+  .doc { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px; font-family:"SimSun",serif; max-height:300px; overflow:auto; font-size:12.5px; }
+  .doc h1, .doc h2 { text-align:center; font-size:15px; letter-spacing:2px; margin:0 0 12px; }
+  .doc p { margin:0 0 8px; text-indent:2em; }
+  .doc .doc-title { text-align:center; font-weight:bold; }
+  .doc .doc-to { text-indent:0; font-weight:bold; }
+  .doc .doc-serial { text-indent:2.1cm; }
+  .doc .doc-sign, .doc .doc-org, .doc .doc-date { text-align:right; text-indent:0; }
+  .doc .doc-seal-space { height:1.2cm; }
+  .doc .doc-strong { font-weight:bold; }
+
+  /* 时间线 */
+  .tl { border-left:1px solid var(--border); margin-left:5px; padding-left:14px; }
+  .tlitem { position:relative; margin-bottom:10px; }
+  .tldot { position:absolute; left:-19px; top:6px; width:8px; height:8px; border-radius:50%; background:#cbd5e1; }
+  .tldot.done { background:var(--ok); }
+  .tldot.bad { background:var(--danger); }
+  .tlitem b { font-size:12.5px; }
+  .tlnote { font-size:11px; color:var(--muted); }
+
+  /* 页面级错误条（企微 webview 无 console，错误直接显示） */
+  .errbar { position:fixed; top:0; left:0; right:0; z-index:99; background:var(--danger); color:#fff;
+            padding:8px 10px; font-size:11px; max-height:40vh; overflow:auto; word-break:break-all; }
+  .errbar.diag { background:#0f172a; color:#e2e8f0; }
+
+  /* toast */
+  .toast { position:fixed; left:50%; bottom:88px; transform:translateX(-50%); z-index:80;
+           background:rgba(17,24,39,.92); color:#fff; padding:9px 15px; border-radius:10px;
+           font-size:12.5px; max-width:84%; text-align:center; line-height:1.5;
+           opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+
+  /* 底部卡片 */
+  .mask { position:fixed; inset:0; background:rgba(17,24,39,.45); z-index:70; opacity:0; transition:opacity .22s; }
+  .mask.show { opacity:1; }
+  .sheet { position:fixed; left:0; right:0; bottom:0; z-index:71; background:#fff;
+           border-radius:16px 16px 0 0; padding:6px 14px calc(14px + env(safe-area-inset-bottom,0px));
+           transform:translateY(100%); transition:transform .26s cubic-bezier(.32,.72,0,1);
+           max-height:82vh; overflow:auto; -webkit-overflow-scrolling:touch; }
+  .sheet.show { transform:translateY(0); }
+  .sheet .grab { width:34px; height:4px; border-radius:2px; background:#d1d5db; margin:6px auto 12px; }
+  .sheet .st-hd { text-align:center; font-size:14px; font-weight:600; margin-bottom:10px; }
+  .sheet .st-bd { font-size:12.5px; color:#374151; }
+  .sheet .st-ft { display:flex; gap:8px; margin-top:14px; }
+  .sheet .st-ft button { flex:1; padding:11px 0; border-radius:10px; font-size:14px; }
+  .okmark { width:46px; height:46px; border-radius:50%; background:#ecfdf5; color:var(--ok);
+            display:grid; place-items:center; margin:0 auto 10px; font-size:23px; }
+  .big-no { text-align:center; font-family:ui-monospace,Menlo,monospace; font-size:13px;
+            color:#111827; background:#f3f4f6; border-radius:8px; padding:8px; margin:10px 0; word-break:break-all; }
+</style>
+</head>
+<body>
+
+<div id="errbar" class="errbar hide"></div>
+
+<div class="topbar">
+  <div class="hd">
+    <div class="logo">文</div>
+    <div class="title">文书助手</div>
+    <div class="who" id="whoText">识别身份中…</div>
+  </div>
+  <div class="tabs">
+    <div class="tab on" id="tabWork" onclick="switchTab('work')">办理</div>
+    <div class="tab" id="tabList" onclick="switchTab('list')">我的文书<i id="badge" class="hide">0</i></div>
+  </div>
+</div>
+
+<div class="wrap chat" id="wrap">
+
+  <!-- ================= 办理 ================= -->
+  <div id="viewWork">
+
+    <div class="seg">
+      <span id="segChat" class="on" onclick="switchMode('chat')">会话模式</span>
+      <span id="segForm" onclick="switchMode('form')">表单模式</span>
+    </div>
+
+    <!-- ---- 会话模式：纯对话 ---- -->
+    <div id="viewChat">
+      <div class="msgs" id="msgs"></div>
+      <div class="chatbar">
+        <textarea id="chatInput" rows="1" placeholder="说说客户的情况…"></textarea>
+        <button class="primary" onclick="sendChat()">发送</button>
+      </div>
+    </div>
+
+    <!-- ---- 表单模式：多文书工作台 ---- -->
+    <div id="viewForm" class="hide">
+      <div class="steps">
+        <span class="on" id="stp1">1 选文书</span>
+        <span id="stp2">2 填信息</span>
+        <span id="stp3">3 确认提交</span>
+      </div>
+
+      <div id="stepPick">
+        <div class="card">
+          <h3>要办哪些文书？可多选</h3>
+          <div id="tplList"><div class="muted">加载中…</div></div>
+          <div class="hint">同一批文书共用一份信息，只填一次。</div>
+        </div>
+        <button class="primary block" onclick="goStep(2)">下一步：填信息</button>
+
+        <details class="grp" style="margin-top:10px">
+          <summary>接口自检</summary>
+          <div class="row" style="flex-wrap:wrap;margin-bottom:6px">
+            <button onclick="loadConfigs()">企业列表</button>
+            <button onclick="showRouting()">路由诊断</button>
+            <button onclick="checkContext()">当前身份</button>
+            <button onclick="downloadTestPdf()">测试 PDF</button>
+          </div>
+          <div class="muted" id="diag">—</div>
+        </details>
+      </div>
+
+      <div id="stepForm" class="hide">
+        <div id="varGroups"></div>
+        <div class="row" style="margin-top:2px">
+          <button onclick="goStep(1)">上一步</button>
+          <button class="primary" onclick="goStep(3)">下一步：看效果</button>
+        </div>
+      </div>
+
+      <div id="stepReview" class="hide">
+        <div class="doc-tabs" id="docTabs"></div>
+        <div class="card" style="padding:0;overflow:hidden;margin-bottom:8px">
+          <div id="previewBody" class="pack-preview"></div>
+        </div>
+        <div class="row">
+          <button onclick="previewPdf()">预览 PDF</button>
+          <button onclick="goStep(2)">改信息</button>
+        </div>
+        <button class="ok block" style="margin-top:8px" onclick="submitPack(this)">提交审核</button>
+        <div class="hint">提交后律师审核，通过后到「我的文书」下载。</div>
+      </div>
+    </div>
+  </div><!-- /viewWork：补回缺失的闭合标签，viewList/viewDetail 必须是它的兄弟而不是子元素 -->
+
+  <!-- ================= 我的文书 ================= -->
+  <div id="viewList" class="hide">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;padding:0 2px">
+      <span class="muted">律师审核通过后可下载</span>
+      <button onclick="loadMyCases()" style="padding:5px 11px;font-size:12px">刷新</button>
+    </div>
+    <div id="caseList"></div>
+  </div>
+
+  <!-- ================= 详情 ================= -->
+  <div id="viewDetail" class="hide">
+    <div class="card" style="padding:10px 12px">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <button onclick="switchTab('list')" style="padding:5px 11px;font-size:12px">‹ 返回</button>
+        <span id="detailNo" class="no"></span>
+      </div>
+    </div>
+    <div class="card">
+      <div id="detailBody"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<div id="mask" class="mask hide" onclick="closeSheet()"></div>
+<div id="sheet" class="sheet hide">
+  <div class="grab"></div>
+  <div id="sheetBody"></div>
+  <div class="st-ft" id="sheetFoot"></div>
+</div>
+
+<script src="https://res.wx.qq.com/open/js/jweixin-1.2.0.js"></script>
+<script>
+var state = {
+  corpid:'', userid:'', externalUserid:'', mock:false, mode:'chat',
+  cases:[], current:null,
+  brief: { docType:'律师函', clientName:'', opponentName:'', amount:'', facts:'', days:'3' },
+  msgs: [],        // 会话消息流
+  pending: '',     // 正在等待用户回答的字段
+  pack: { loaded:false, step:1, templates:[], dict:{}, selected:[], vars:{}, rendered:[], activeDoc:0 }
+};
+
+var VIEWS = { work:'viewWork', list:'viewList', detail:'viewDetail' };
+var TABS  = { work:'tabWork', list:'tabList' };
+
+/* 需要采集的三个字段（facts 靠自由叙述） */
+var SLOTS = {
+  opponentName: { label:'对方',   ask:'这份函要发给谁？公司或个人都可以，要全称。',
+                ph:'输入对方全称（公司或个人）…' },
+  clientName: { label:'委托人', ask:'你的委托人是谁？客户的全称。',
+                ph:'输入委托人全称…' },
+  amount:     { label:'金额',   ask:'对方欠多少钱？说数字就行，比如 33 万。',
+                ph:'输入金额，如 330000 或 33万' }
+};
+
+/* ================= 导航 ================= */
+function switchTab(t){
+  Object.keys(VIEWS).forEach(function(k){
+    var v = el(VIEWS[k]);
+    if (v) { v.classList.add('hide'); }
+  });
+  Object.keys(TABS).forEach(function(k){
+    var tb = el(TABS[k]);
+    if (tb) { tb.classList.remove('on'); }
+  });
+
+  var target = el(VIEWS[t]);
+  if (target) { target.classList.remove('hide'); }
+
+  var tabKey = (t === 'detail') ? 'list' : t;
+  var tab = el(TABS[tabKey]);
+  if (tab) { tab.classList.add('on'); }
+
+  syncWrapMode(t);
+  // 手机 webview 的滚动容器可能是 wrap，也可能是 body/window，全部归零
+  var w = el('wrap');
+  if (w) { w.scrollTop = 0; }
+  try { window.scrollTo(0, 0); document.body.scrollTop = 0; document.documentElement.scrollTop = 0; } catch (e) { }
+  if (t === 'list') { loadMyCases(); }
+  if (t === 'work') { renderMsgs(); }
+}
+
+function switchMode(m){
+  state.mode = m;
+  el('viewChat').classList.toggle('hide', m !== 'chat');
+  el('viewForm').classList.toggle('hide', m !== 'form');
+  el('segChat').classList.toggle('on', m === 'chat');
+  el('segForm').classList.toggle('on', m === 'form');
+  syncFormFromBrief();
+  syncWrapMode('work');
+  if (m === 'chat') { renderMsgs(); }
+  if (m === 'form') { packInit(); }
+}
+
+/** 会话模式要占满视口（输入条吸底），其余模式正常滚动 */
+function syncWrapMode(tab){
+  var on = (tab === 'work' && state.mode === 'chat');
+  el('wrap').classList.toggle('chat', on);
+}
+
+/* ================= 移动端反馈 ================= */
+var toastTimer = null;
+function toast(msg, ms){
+  var t = el('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, ms || 2200);
+}
+
+function openSheet(bodyHtml, footHtml){
+  el('sheetBody').innerHTML = bodyHtml;
+  el('sheetFoot').innerHTML = footHtml || '';
+  el('mask').classList.remove('hide');
+  el('sheet').classList.remove('hide');
+  requestAnimationFrame(function(){
+    el('mask').classList.add('show');
+    el('sheet').classList.add('show');
+  });
+}
+
+function closeSheet(){
+  el('mask').classList.remove('show');
+  el('sheet').classList.remove('show');
+  setTimeout(function(){
+    el('mask').classList.add('hide');
+    el('sheet').classList.add('hide');
+    el('sheetBody').innerHTML = '';
+    el('sheetFoot').innerHTML = '';
+  }, 240);
+}
+
+function fieldError(id, msg){
+  var e = el(id);
+  if (e) {
+    e.classList.add('err');
+    e.scrollIntoView({ block:'center', behavior:'smooth' });
+    setTimeout(function(){ try { e.focus({ preventScroll:true }); } catch (x) { e.focus(); } }, 260);
+    e.addEventListener('input', function once(){
+      e.classList.remove('err');
+      e.removeEventListener('input', once);
+    });
+  }
+  toast(msg);
+}
+
+/* ================= 初始化 ================= */
+function api(p){ return p; }
+function el(id){ return document.getElementById(id); }
+function qs(k){
+  var m = location.search.match(new RegExp('[?&]' + k + '=([^&]+)'));
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+function boot(){
+  // 诊断模式：默认关闭；排障时在 URL 加 &diag=1 重新打开
+  if (qs('diag') === '1') {
+    setInterval(function(){
+      var vs = ['viewWork','viewList','viewDetail'].map(function(id){
+        var e = el(id);
+        return e ? (e.classList.contains('hide') ? 'H' : 'V') : 'N';
+      }).join('');
+      var w = el('wrap');
+      var sc = [];
+      try { sc.push('body=' + document.body.scrollTop + '/' + document.body.scrollHeight); } catch (e) { }
+      try { sc.push('wrap=' + (w ? w.scrollTop + '/' + w.scrollHeight : '?')); } catch (e) { }
+      var b = el('errbar');
+      if (b) {
+        b.className = 'errbar diag';
+        // offsetParent=null 说明元素因祖先 display:none 而实际未渲染（类标记可见也没用）
+      var vl = el('viewList');
+      var rendered = vl ? (vl.offsetParent ? 'Y' : 'N(祖先被藏!)') : '?';
+      b.innerHTML = '<b>诊断 v10</b><br>mode=' + state.mode + ' view=' + vs
+          + ' 列表实际渲染=' + rendered
+          + ' uid=' + (state.userid ? 'Y' : 'N') + ' cases=' + state.cases.length
+          + '<br>滚动位置: ' + sc.join(' | ')
+          + '<br>历史错误: ' + (function(){ try { return localStorage.getItem('doc_last_error') || '无'; } catch (e) { return '?'; } })()
+          + ' · <a href="javascript:void(0)" onclick="loadMyCases()" style="color:#7dd3fc;text-decoration:underline">刷新数据</a>';
+      }
+    }, 800);
+  }
+  state.corpid = qs('corpid');
+  packInit();   // 会话模式与表单模式共用文书类型/字段字典
+  bootChat();
+  if (!state.corpid) {
+    el('whoText').textContent = '缺少 corpid 参数';
+    return;
+  }
+  state.mock = qs('mock') === '1';
+  if (state.mock) {
+    state.userid = 'local_test';
+    updateWho();
+    initSdk();
+    return;
+  }
+  var code = qs('code');
+  if (code) {
+    history.replaceState(null, '', location.pathname + '?corpid=' + encodeURIComponent(state.corpid));
+    exchangeCode(code);
+  } else {
+    redirectOAuth();
+  }
+}
+
+function redirectOAuth(){
+  el('whoText').textContent = '正在识别身份…';
+  var redirect = location.origin + location.pathname + '?corpid=' + encodeURIComponent(state.corpid);
+  fetch('/api/doc/sidebar/oauth-url?corpid=' + encodeURIComponent(state.corpid)
+      + '&redirectUri=' + encodeURIComponent(redirect))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (j.url) { location.href = j.url; }
+      else { el('whoText').textContent = '授权失败'; toast('无法发起授权：' + (j.message || '企业配置不全')); }
+    })
+    .catch(function(e){ el('whoText').textContent = '授权接口异常'; toast('授权接口异常：' + e.message); });
+}
+
+function exchangeCode(code){
+  el('whoText').textContent = '正在识别身份…';
+  fetch('/api/doc/sidebar/context?corpid=' + encodeURIComponent(state.corpid)
+      + '&code=' + encodeURIComponent(code))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (j.userid) {
+        state.userid = j.userid;
+        updateWho();
+        initSdk();
+      } else {
+        el('whoText').textContent = '身份未识别';
+        toast('身份识别失败：' + (j.message || '请检查可见范围'));
+      }
+    })
+    .catch(function(e){ el('whoText').textContent = '接口异常'; toast('接口异常：' + e.message); });
+}
+
+function updateWho(){
+  var t = '当前使用者：' + (state.userid || '未识别');
+  if (state.externalUserid) { t += ' · 客户 ' + state.externalUserid.slice(-6); }
+  el('whoText').textContent = t;
+}
+
+function initSdk(){
+  if (typeof wx === 'undefined') { return; }
+  var url = location.href.split('#')[0];
+  fetch('/api/doc/sidebar/config?corpid=' + encodeURIComponent(state.corpid)
+      + '&url=' + encodeURIComponent(url))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (j.code !== 0 || !j.agentSign) { diag('应用签名失败：' + (j.message || '企业配置不全')); return; }
+      var a = j.agentSign;
+      var agentDone = false;
+      function doAgentConfig() {
+        if (agentDone) { return; }
+        agentDone = true;
+        wx.agentConfig({
+          corpid: a.corpid, agentid: a.agentid,
+          timestamp: a.timestamp, nonceStr: a.nonceStr, signature: a.signature,
+          jsApiList: ['getCurExternalContact', 'getCurExternalChat', 'getContext'],
+          success: function(){ fetchExternal(); },
+          fail: function(res){ diag('agentConfig 失败：' + JSON.stringify(res)); }
+        });
+      }
+      if (j.corpSign) {
+        wx.config({
+          beta: true, debug: false,
+          appId: j.corpSign.corpid,
+          timestamp: j.corpSign.timestamp,
+          nonceStr: j.corpSign.nonceStr,
+          signature: j.corpSign.signature,
+          jsApiList: ['getCurExternalContact', 'getCurExternalChat', 'getContext']
+        });
+        wx.ready(doAgentConfig);
+        wx.error(function(res){ diag('wx.config 失败（不影响客户识别）'); doAgentConfig(); });
+        setTimeout(doAgentConfig, 2000);
+      } else {
+        doAgentConfig();
+      }
+    })
+    .catch(function(e){ diag('签名接口异常：' + e.message); });
+}
+
+function fetchExternal(){
+  wx.invoke('getCurExternalContact', {}, function(res){
+    if (res && res.err_msg === 'getCurExternalContact:ok') {
+      state.externalUserid = res.userId || '';
+    }
+    updateWho();
+  });
+}
+
+/* ================= 会话引擎 ================= */
+function chatKey(){
+  return 'doc_chat_' + state.corpid + '_' + (qs('chatid') || state.externalUserid || 'default');
+}
+
+function saveChat(){
+  try {
+    localStorage.setItem(chatKey(), JSON.stringify({
+      msgs: state.msgs.slice(-60),
+      vars: state.pack.vars,
+      chatType: state.chatType,
+      at: Date.now()
+    }));
+  } catch (e) { }
+}
+
+function loadChat(){
+  try {
+    var raw = localStorage.getItem(chatKey());
+    if (!raw) { return false; }
+    var d = JSON.parse(raw);
+    if (d && d.msgs && d.msgs.length) {
+      state.msgs = d.msgs;
+      if (d.vars) {
+        Object.keys(d.vars).forEach(function(k){
+          if (!String(state.pack.vars[k] || '').trim()) { state.pack.vars[k] = d.vars[k]; }
+        });
+      }
+      state.chatType = d.chatType || '';
+      return true;
+    }
+  } catch (e) { }
+  return false;
+}
+
+function bootChat(){
+  if (loadChat()) {
+    state.pending = '';
+    botSay('已接上本客户之前的沟通记录，接着说就行。回复「重新开始」可清空重来。', '');
+    if (state.chatType) { askNext(); } else { offerTypeChips(); }
+    renderMsgs();
+    return;
+  }
+  state.msgs = [];
+  state.pending = '';
+  state.chatType = '';
+  botSay('我是文书助手。先说要办哪种文书——律师函、执行类、调查令都可以，或直接说「做个律师函」。', '信息我边听边记，说错了随时纠正。');
+  offerTypeChips();
+}
+
+function botSay(text, sub, extra){
+  var m = { role:'bot', text:text, sub:sub || '', chips:null, action:'' };
+  if (extra) {
+    if (extra.chips) { m.chips = extra.chips; }
+    if (extra.action) { m.action = extra.action; }
+  }
+  state.msgs.push(m);
+}
+
+function userSay(text){
+  state.msgs.push({ role:'user', text:text });
+}
+
+function renderMsgs(){
+  var box = el('msgs');
+  if (!box) { return; }
+  box.innerHTML = state.msgs.map(function(m){
+    if (m.role === 'user') {
+      return '<div class="bubble user">' + esc(m.text) + '</div>';
+    }
+    var s = '<div class="bubble bot">';
+    if (m.text) { s += '<div class="lead">' + esc(m.text) + '</div>'; }
+    if (m.sub)   { s += '<div class="sub">' + esc(m.sub) + '</div>'; }
+    if (m.chips && m.chips.length) {
+      s += '<div class="chips">' + m.chips.map(function(c){
+        if (c.key && c.edit) {
+          return '<span class="chip pick" onclick="editField(\'' + c.key + '\')">' + esc(c.text) + '</span>';
+        }
+        if (c.key) {
+          return '<span class="chip pick" onclick="chatPickType(\'' + c.key + '\')">' + esc(c.text) + '</span>';
+        }
+        return '<span class="chip' + (c.miss ? ' miss' : '') + '">' + esc(c.text) + '</span>';
+      }).join('') + '</div>';
+    }
+    if (m.action === 'submit') {
+      s += '<button class="bub-btn prev" onclick="previewLetter()">预览效果</button>'
+        + '<button class="bub-btn" onclick="submitCase(this)">提交审核</button>';
+    }
+    return s + '</div>';
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+/** 当前还缺哪些字段 */
+/* ---------- 文书类型识别 ---------- */
+var TYPE_PATTERNS = [
+  ['INVESTIGATION_ORDER', /(调查令|调查取证|律师调查)/],
+  ['JUDICIAL_DETENTION', /(司法拘留|拘留申请)/],
+  ['DISHONEST_LIST', /(失信|黑名单)/],
+  ['JUDICIAL_TALK', /(司法约谈|约谈申请)/],
+  ['PROPERTY_REPORT', /(报告财产|责令.*报告)/],
+  ['POLICE_JOINT', /(联控|公安执行)/],
+  ['REWARD', /(悬赏)/],
+  ['RESUME_EXECUTION', /(恢复执行)/],
+  ['LETTER', /(律师函|催款函|催告函)/]
+];
+
+function matchDocType(text){
+  if (!text) { return ''; }
+  for (var i = 0; i < TYPE_PATTERNS.length; i++) {
+    if (TYPE_PATTERNS[i][1].test(text)) { return TYPE_PATTERNS[i][0]; }
+  }
+  return '';
+}
+
+function typeName(key){
+  var t = state.pack.templates.filter(function(x){ return x.key === key; })[0];
+  return t ? t.name : key;
+}
+
+function varLabel(k){
+  return (state.pack.dict[k] && state.pack.dict[k].label) || k;
+}
+
+function chatPickType(key, extracted){
+  state.chatType = key;
+  if (extracted) {
+    Object.keys(extracted).forEach(function(k){
+      var val = String(extracted[k] || '').trim();
+      if (!val || /^(无|没有|未知|暂无|不详|待定|-|—|none|n\/a)$/i.test(val)) { return; }
+      if (k === 'amount') { val = parseAmount(val) || val; }   // AI 可能给「38万」这类写法
+      state.pack.vars[k] = val;
+      if (['clientName', 'opponentName', 'amount', 'facts'].indexOf(k) >= 0) { state.brief[k] = val; }
+    });
+  }
+  botSay('好的，办【' + typeName(key) + '】。跟着我的问题答就行，说错了直接纠正我。', '');
+  saveChat();
+  setTimeout(function(){ askNext(); renderMsgs(); }, 200);
+}
+
+function offerTypeChips(){
+  if (!state.pack.templates.length) {
+    botSay('文书类型加载中。你也可以直接说「做个律师函」。', '');
+    renderMsgs();
+    return;
+  }
+  state.typeOffered = true;
+  botSay('要办哪种文书？点下面选一个，或直接说「做个律师函」。', '', {
+    chips: state.pack.templates.map(function(t){ return { text: t.name, key: t.key }; })
+  });
+  renderMsgs();
+}
+
+function askAiIntent(text){
+  state.aiBusy = true;
+  toast('正在识别文书类型…', 3200);
+  fetch(api('/api/doc/sidebar/intent'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    state.aiBusy = false;
+    if (j.code === 0 && j.available && j.templateKey) {
+      chatPickType(j.templateKey, j.extracted);
+      renderMsgs();
+      return;
+    }
+    offerTypeChips();
+  }).catch(function(){
+    state.aiBusy = false;
+    offerTypeChips();
+  });
+}
+
+/* ---------- 动态追问链 ---------- */
+var CHAT_ORDER = ['opponentName', 'clientName', 'amount', 'caseNo', 'courtName', 'cause', 'judgmentText', 'facts'];
+var ASK_TEXT = {
+  opponentName:     { ask: '对方（收函方 / 被执行人）是谁？公司或个人都可以，要全称。', ph: '输入对方全称（公司或个人）…' },
+  clientName:       { ask: '委托人（申请执行人）叫什么？公司或个人都要全称。', ph: '输入委托人/申请执行人全称…' },
+  amount:           { ask: '涉及多少钱？说个数字就行，比如「33万」。', ph: '输入金额，如 330000' },
+  caseNo:           { ask: '案号是多少？判决书或执行通知上有。', ph: '输入案号，如 (2025)粤1971民初123号' },
+  courtName:        { ask: '承办法院是哪家？', ph: '输入法院全称，如 东莞市第一人民法院' },
+  cause:            { ask: '案由是什么？比如「民间借贷纠纷」。', ph: '输入案由' },
+  judgmentText:     { ask: '把判决主文发我——判决书「判决如下」后面那几段。', ph: '粘贴判决主文…' },
+  lawyerName:       { ask: '承办律师叫什么？', ph: '输入律师姓名' },
+  lawyerLicense:    { ask: '执业证号是多少？', ph: '输入执业证号' },
+  investigateTarget:{ ask: '要调查哪家单位？比如「财付通支付科技有限公司」。', ph: '输入接受调查单位' },
+  facts:            { ask: '现在说说事情经过——什么时间、和对方是什么关系（合同/借款/其他）、发生了什么、现在什么状态、催过没有。', ph: '说说事情经过…' }
+};
+
+function chatRequires(){
+  var t = state.pack.templates.filter(function(x){ return x.key === state.chatType; })[0];
+  return (t && t.requires) ? t.requires.slice() : [];
+}
+
+function chatSlots(){
+  var req = chatRequires();
+  var order = CHAT_ORDER.filter(function(k){ return req.indexOf(k) >= 0; });
+  req.forEach(function(k){
+    if (order.indexOf(k) < 0 && k !== 'facts' && k !== 'days') { order.push(k); }
+  });
+  if (req.indexOf('facts') >= 0) { order.push('facts'); }
+  return order;
+}
+
+function chatMissing(){
+  var v = state.pack.vars;
+  return chatSlots().filter(function(k){ return !String(v[k] || '').trim(); });
+}
+
+/** 按字段类型做抽取；抽不出时对简单字段取原话 */
+function chatExtract(k, text){
+  if (k === 'amount') { return parseAmount(text) || ''; }
+  if (k === 'opponentName') {
+    return matchCompany(text, ['对方', '收函方', '欠款方', '被执行', '被申请人', '被告'])
+      || matchPerson(text, ['对方', '收函方', '欠款方', '欠款人', '被执行人', '被申请人', '被告', '个人'])
+      || text.replace(/^(是|为|叫)+/, '').trim();
+  }
+  if (k === 'clientName') {
+    return matchCompany(text, ['委托人', '申请执行人', '我方', '我的客户', '客户'])
+      || matchPerson(text, ['委托人', '申请执行人', '客户'])
+      || text.replace(/^(申请执行人|委托人|客户|我方|对方|被执行人|被告)(是|为|叫)?[:：]?/, '').trim();
+  }
+  if (k === 'days') {
+    var m = text.match(/(\d+)\s*(个\s*)?(工作日|天|日)?/);
+    return m ? m[1] : '';
+  }
+  return text.replace(/^[:：，,、\s]+/, '').trim();
+}
+
+function askNext(){
+  var miss = chatMissing();
+  if (!miss.length) { showSummary(); return; }
+  var k = miss[0];
+  state.pending = k;
+  var a = ASK_TEXT[k] || { ask: '请提供：' + varLabel(k), ph: '' };
+  // 已收集的列出来给业务员看（可点改），并说明还缺什么
+  var v = state.pack.vars;
+  var chips = chatSlots().filter(function(x){
+    return x !== 'facts' && String(v[x] || '').trim();
+  }).map(function(x){
+    var val = x === 'amount' ? fmtAmount(v[x]) : v[x];
+    return { text: varLabel(x) + '：' + (val || ''), key: x, edit: true };
+  });
+  var sub = '';
+  if (miss.length > 1) {
+    sub = '已记下 ' + chips.length + ' 项，还差 ' + miss.length + ' 项：'
+        + miss.map(varLabel).join('、') + '。可以一句说完，我自动拆。';
+  }
+  botSay(a.ask, sub, chips.length ? { chips: chips } : '');
+  el('chatInput').placeholder = a.ph || a.ask;
+}
+
+/* ---------- 点确认卡某一项 → 单独改这一项 ---------- */
+function editField(k){
+  state.pending = k;
+  var a = ASK_TEXT[k] || { ask: '请说新的' + varLabel(k) + '：', ph: '' };
+  botSay('好的，改「' + varLabel(k) + '」。' + a.ask, '');
+  el('chatInput').placeholder = a.ph || a.ask;
+  renderMsgs();
+}
+
+/* ---------- 「XX改成YY」句式识别 ---------- */
+var CORR_MAP = [
+  ['委托人', 'clientName'], ['客户', 'clientName'], ['申请执行人', 'clientName'],
+  ['对方', 'opponentName'], ['收函方', 'opponentName'], ['欠款人', 'opponentName'],
+  ['被执行人', 'opponentName'], ['被申请人', 'opponentName'],
+  ['金额', 'amount'], ['案号', 'caseNo'], ['法院', 'courtName'],
+  ['案由', 'cause'], ['期限', 'days']
+];
+
+function extractCorrection(text){
+  var m = text.match(/(委托人|客户|申请执行人|对方|收函方|欠款人|被执行人|被申请人|金额|案号|法院|案由|期限)(?:改成|改为|换成|更新为|修改为)[:：]?\s*(.+)$/);
+  if (!m) { return null; }
+  var field = '';
+  for (var i = 0; i < CORR_MAP.length; i++) {
+    if (CORR_MAP[i][0] === m[1]) { field = CORR_MAP[i][1]; break; }
+  }
+  if (!field) { return null; }
+  var val = m[2].split(/[，。；！？\s]/)[0].trim();
+  if (field === 'amount') { val = parseAmount(val) || val; }
+  if (field === 'days') { var d = val.match(/\d+/); val = d ? d[0] : ''; }
+  if (!val || /^(无|没有|未知|暂无)$/i.test(val)) { return null; }
+  return { k: field, v: val };
+}
+
+/* ---------- 确认卡 ---------- */
+function showSummary(){
+  state.pending = '';
+  state.msgs = state.msgs.filter(function(m){ return m.action !== 'submit'; });
+  var v = state.pack.vars;
+  var chips = chatSlots().filter(function(k){ return k !== 'facts'; }).map(function(k){
+    var val = k === 'amount' ? fmtAmount(v[k]) : v[k];
+    return { text: varLabel(k) + '：' + (val || '—'), miss: !String(v[k] || '').trim(),
+             key: k, edit: true };
+  });
+  if (state.chatType === 'LETTER') {
+    chips.push({ text: '期限：' + (v.days || '3') + ' 个工作日', key: 'days', edit: true });
+  }
+  botSay('信息齐了，确认一下：', '有不对的直接说，比如「金额改成40万」。', { chips: chips, action: 'submit' });
+  el('chatInput').placeholder = '需要修改哪一项？';
+}
+
+/** 问下一个缺失字段 */
+/** 信息齐了，给确认卡 + 提交按钮（旧的确认卡先移除，避免重复堆叠） */
+function fmtAmount(a){
+  if (!a) { return '未填'; }
+  var n = Number(a);
+  if (!isNaN(n) && n >= 10000) { return (n / 10000) + ' 万元'; }
+  return a + ' 元';
+}
+
+/** 发送消息 */
+function sendChat(){
+  var box = el('chatInput');
+  var text = (box.value || '').trim();
+  if (!text) { return; }
+  if (state.aiBusy) { toast('正在识别上一句，稍等…'); return; }
+  box.value = '';
+  userSay(text);
+
+  if (text === '重新开始') {
+    try { localStorage.removeItem(chatKey()); } catch (e) { }
+    state.chatType = '';
+    state.typeOffered = false;
+    state.brief = { docType: '律师函', clientName: '', opponentName: '', amount: '', facts: '', days: '3' };
+    state.pack.vars = {};
+    bootChat();
+    saveChat();
+    return;
+  }
+
+  // 1) 在等待某个字段的回答 → 按字段类型抽取
+  if (state.pending) {
+    var k = state.pending;
+    var v = chatExtract(k, text);
+    if (!v) {
+      var a0 = ASK_TEXT[k] || { ask: '请提供：' + varLabel(k) };
+      botSay('这个没太看懂。' + a0.ask, '');
+      renderMsgs();
+      saveChat();
+      return;
+    }
+    state.pack.vars[k] = v;
+    if (['clientName', 'opponentName', 'amount', 'facts'].indexOf(k) >= 0) { state.brief[k] = v; }
+    state.pending = '';
+    saveChat();
+    renderMsgs();
+    setTimeout(function(){ askNext(); renderMsgs(); }, 220);
+    return;
+  }
+
+  // 2) 还没选文书类型 → 先正则，不中走 AI 意图分析
+  if (!state.chatType) {
+    var key = matchDocType(text);
+    if (key) { chatPickType(key); renderMsgs(); return; }
+    askAiIntent(text);
+    return;
+  }
+
+  // 3) 已有类型、非追问 → 修正或补充，改了什么必须回执
+  var before = {};
+  Object.keys(state.pack.vars).forEach(function(k){ before[k] = state.pack.vars[k]; });
+  autoExtract(text);
+
+  var changed = Object.keys(state.pack.vars).filter(function(k){
+    return String(state.pack.vars[k] || '') !== String(before[k] || '');
+  });
+
+  // 抽取没反应时，试「XX改成YY」句式
+  if (!changed.length) {
+    var corr = extractCorrection(text);
+    if (corr) {
+      state.pack.vars[corr.k] = corr.v;
+      changed = [corr.k];
+    }
+  }
+
+  if (changed.length) {
+    var desc = changed.map(function(k){
+      var val = k === 'amount' ? fmtAmount(state.pack.vars[k]) : state.pack.vars[k];
+      return varLabel(k) + ' → ' + val;
+    }).join('；');
+    botSay('已改：' + desc, '有不对的继续说，或点上面信息卡直接改。', { chips: [], action: '' });
+    if (chatRequires().indexOf('facts') >= 0 && text.length > 25) {
+      var f0 = String(state.pack.vars.facts || '').trim();
+      state.pack.vars.facts = f0 ? (f0 + '\n' + text) : text;
+    }
+  } else if (chatRequires().indexOf('facts') >= 0 && text.length > 15) {
+    var f = String(state.pack.vars.facts || '').trim();
+    state.pack.vars.facts = f ? (f + '\n' + text) : text;
+    botSay('已补充到事实经过。', '');
+  } else {
+    botSay('这句没识别出要改的内容。点上面信息卡里要改的那一项，我重新问你。', '');
+  }
+  saveChat();
+  renderMsgs();
+  setTimeout(function(){ askNext(); renderMsgs(); }, 220);
+}
+
+/** 从自由文本里抽取字段，抽不到就留给追问；抽到了就覆盖（支持「金额改成 40 万」这类修正） */
+function autoExtract(text){
+  var v = state.pack.vars;
+  var a = parseAmount(text);
+  if (a) { v.amount = a; }
+  var o = matchCompany(text, ['对方', '收函方', '欠款方', '被执行', '被申请人', '被告'])
+    || matchPerson(text, ['对方', '收函方', '欠款方', '欠款人', '被执行人', '被申请人', '被告', '个人']);
+  if (o) { v.opponentName = o; }
+  var c = matchCompany(text, ['委托人', '申请执行人', '我方', '我的客户', '客户'])
+    || matchPerson(text, ['委托人', '申请执行人', '客户']);
+  if (c) { v.clientName = c; }
+  state.brief.opponentName = v.opponentName || '';
+  state.brief.clientName = v.clientName || '';
+  state.brief.amount = v.amount || '';
+  if (state.mode === 'form') { syncFormFromBrief(); }
+}
+
+/** 找「关键词 + 人名」：如「对方是张三」「欠款人：李四海」。必须有连接词，避免误抓。 */
+function matchPerson(text, keys){
+  var STOP = /^(欠|还|要|没|不|已|一直|至今|多次|均|向|从|和|与|把|将|说|称)/;
+  var TAIL = '(?=[，,。；;！!？?\\s]|一直|至今|迟迟|拒不|仍未|从未|均|却|也|$)';
+  // 一级：带连接词（「对方是张三」「欠款人：李四海」），最可靠
+  for (var i = 0; i < keys.length; i++) {
+    var re = new RegExp(keys[i] + '(?:是|为|叫|：|:)\\s*([\\u4e00-\\u9fa5]{2,5})' + TAIL);
+    var m = text.match(re);
+    if (m && !STOP.test(m[1])) { return m[1]; }
+  }
+  // 二级：特定复合词后直接跟人名（「被执行人王大力」「欠款人李四海」）；
+  // 「对方」「被告」太泛不开放，防止「对方欠钱」这类误抓
+  for (var j = 0; j < keys.length; j++) {
+    if (keys[j] === '对方' || keys[j] === '被告') { continue; }
+    var re2 = new RegExp(keys[j] + '([\\u4e00-\\u9fa5]{2,5})' + TAIL);
+    var m2 = text.match(re2);
+    if (m2 && !STOP.test(m2[1])) { return m2[1]; }
+  }
+  return '';
+}
+
+/** 找「关键词 + 公司名」 */
+function matchCompany(text, keys){
+  // 长关键词优先，避免「我方」抢在「委托人」前面把「客户」也算进公司名
+  var sorted = keys.slice().sort(function(a, b){ return b.length - a.length; });
+  for (var i = 0; i < sorted.length; i++) {
+    var re = new RegExp(sorted[i] + '[是为：:\\s]*([\\u4e00-\\u9fa5A-Za-z0-9（）()·]{2,30}?(?:有限公司|公司|厂|店|事务所|中心|经营部|个体户))');
+    var m = text.match(re);
+    if (m) {
+      var v = m[1];
+      // 剥掉「我方客户」「我的客户」这类修饰前缀
+      var prev;
+      do {
+        prev = v;
+        v = v.replace(/^(我方|我的客户|我司|本司|贵司|该公司|客户)/, '');
+      } while (v !== prev && v.length > 2);
+      if (/有限公司|公司|厂|店|事务所|中心|经营部|个体户/.test(v)) { return v; }
+    }
+  }
+  return '';
+}
+
+/**
+ * 金额解析，按可信度依次尝试：
+ *   ① 「欠 / 拖欠 / 还差 / 未付 / 剩余」后面紧邻的金额 ← 最准
+ *   ② 全文中所有带「万」的金额，取最大
+ *   ③ 全文中 ≥1000 的纯数字，取最大（过滤掉「3 次」「2 年」这类）
+ */
+function parseAmount(text){
+  var m = text.match(/(?:欠|拖欠|欠款|还差|未付|未结|剩余)[^0-9]{0,8}([0-9]+(?:\.[0-9]+)?)\s*(万|万元)?/);
+  if (m) {
+    var n = parseFloat(m[1]);
+    if (!isNaN(n) && n > 0) {
+      return String(Math.round(m[2] ? n * 10000 : n));
+    }
+  }
+
+  var wans = text.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:万|万元)/g) || [];
+  var best = 0;
+  wans.forEach(function(s){
+    var n = parseFloat(s);
+    if (!isNaN(n) && n > best) { best = n; }
+  });
+  if (best > 0) { return String(Math.round(best * 10000)); }
+
+  var nums = text.match(/[0-9]+(?:\.[0-9]+)?/g) || [];
+  var big = 0;
+  nums.forEach(function(s){
+    var n = parseFloat(s);
+    if (!isNaN(n) && n >= 1000 && n > big) { big = n; }
+  });
+  return big > 0 ? String(Math.round(big)) : '';
+}
+
+function cleanAnswer(text, k){
+  var t = text.replace(/^[是为：:\s]+/, '').replace(/[。.!！?？]$/, '').trim();
+  if (k === 'amount') { var a = parseAmount(text); return a || t; }
+  return t;
+}
+
+/* ================= 表单 <-> 事实卡同步 ================= */
+function onFieldInput(){
+  var b = state.brief;
+  ['docType','clientName','opponentName','amount','days','facts'].forEach(function(k){
+    var e = el('v_' + k);
+    if (e) { b[k] = String(e.value || '').trim(); }
+  });
+}
+
+function syncFormFromBrief(){
+  var b = state.brief;
+  ['docType','clientName','opponentName','amount','days','facts'].forEach(function(k){
+    setVal('v_' + k, b[k]);
+  });
+}
+
+function setVal(id, v){
+  var e = el(id);
+  if (e && v !== undefined && v !== null) { e.value = v; }
+}
+
+function valOf(id){ var e = el(id); return e ? String(e.value || '').trim() : ''; }
+
+/* ================= 提交 ================= */
+function previewLetter(){
+  var key = state.chatType || 'LETTER';
+  var miss = chatMissing();
+  if (miss.length) { toast('还缺：' + miss.slice(0, 2).map(varLabel).join('、'), 2800); return; }
+  toast('正在生成预览…');
+  fetch(api('/api/doc/sidebar/doc-preview'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ corpid: state.corpid, templateKeys: [key], vars: state.pack.vars })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (j.code !== 0 || !j.data || !j.data.length) { toast(j.message || '预览失败', 2800); return; }
+    var body = '<div class="doc" style="max-height:56vh;overflow:auto">'
+      + (j.data[0].html || '') + '</div>';
+    var foot = '<button onclick="closeSheet()">关闭</button>'
+      + '<button class="primary" onclick="openLetterPdf()">打开 PDF</button>';
+    openSheet(body, foot);
+  }).catch(function(e){ toast('预览异常：' + e.message, 2800); });
+}
+
+function openLetterPdf(){
+  var key = state.chatType || 'LETTER';
+  toast('正在生成 PDF…');
+  fetch(api('/api/doc/sidebar/doc-preview-pdf'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ corpid: state.corpid, templateKey: key, vars: state.pack.vars })
+  }).then(function(r){
+    if (!r.ok) { throw new Error('生成失败'); }
+    return r.blob();
+  }).then(function(bl){
+    var url = URL.createObjectURL(bl);
+    window.open(url, '_blank');
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }).catch(function(e){ toast('PDF 失败：' + e.message, 2800); });
+}
+
+function submitCase(btn){
+  if (!state.corpid) { toast('缺少 corpid 参数'); return; }
+  if (!state.userid) { toast('未识别使用者，请重新进入'); return; }
+  if (!state.chatType) { toast('先选文书类型'); return; }
+  var miss = chatMissing();
+  if (miss.length) { toast('还缺：' + miss.slice(0, 2).map(varLabel).join('、'), 2800); return; }
+
+  var old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+
+  fetch(api('/api/doc/sidebar/doc-submit'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      corpid: state.corpid,
+      userid: state.userid,
+      externalUserid: state.externalUserid || null,
+      chatId: qs('chatid') || null,
+      templateKeys: [state.chatType],
+      vars: state.pack.vars
+    })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (j.code !== 0) { toast(j.message || '提交失败', 3200); return; }
+    botSay('已提交审核：' + ((j.data && j.data[0] && j.data[0].caseNo) || '') + '。律师通过后到「我的文书」下载；要再办直接说。', '');
+    saveChat();
+    showPackCreated(j);
+    loadMyCases();
+  }).catch(function(e){
+    toast('提交异常：' + e.message, 3200);
+  }).then(function(){
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  });
+}
+
+function showCreated(caseNo, submitted, errMsg){
+  var body = '<div class="okmark">' + (submitted ? '✓' : '!') + '</div>'
+    + '<div class="st-hd">' + (submitted ? '已提交审核' : '已创建，但提交失败') + '</div>'
+    + '<div class="big-no">' + esc(caseNo || '') + '</div>'
+    + '<div class="muted" style="text-align:center">'
+    + (submitted
+        ? '律师审核通过后，可在「我的文书」查看并下载 PDF'
+        : esc(errMsg || '请到「我的文书」里重新提交'))
+    + '</div>';
+  var foot = '<button onclick="closeSheet();">继续办理</button>'
+    + '<button class="primary" onclick="closeSheet();switchTab(\'list\');">查看我的文书</button>';
+  openSheet(body, foot);
+
+  // 对话与信息都保留（同客户继续用），只在对话里留痕
+  if (submitted) {
+    botSay('已提交审核：' + (caseNo || '') + '。律师通过后到「我的文书」下载；要再改直接说。');
+    saveChat();
+  }
+  loadMyCases();
+}
+
+function resetBrief(){
+  state.brief = { docType:'律师函', clientName:'', opponent:'', amount:'', facts:'', days:'3' };
+  syncFormFromBrief();
+  bootChat();
+}
+
+/* ================= 我的文书 ================= */
+function loadMyCases(){
+  if (!state.corpid || !state.userid) {
+    var b0 = el('caseList');
+    if (b0) { b0.innerHTML = '<div class="empty">身份未识别，无法加载文书<br><span style="font-size:11px">关掉侧边栏重新打开可重新授权</span></div>'; }
+    return;
+  }
+  fetch(api('/api/doc/sidebar/cases?corpid=' + encodeURIComponent(state.corpid)
+      + '&userid=' + encodeURIComponent(state.userid)))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      try {
+        if (j.code !== 0) {
+          el('caseList').innerHTML = '<div class="empty">' + esc(j.message || '不可用') + '</div>';
+          return;
+        }
+        state.cases = j.data || [];
+        renderCases();
+      } catch (e) {
+        showFatal('渲染错误: ' + e.message);
+        el('caseList').innerHTML = '<div class="empty">渲染错误：' + esc(e.message) + '</div>';
+      }
+    })
+    .catch(function(e){
+      showFatal('加载失败: ' + e.message);
+      el('caseList').innerHTML = '<div class="empty">加载失败：' + esc(e.message)
+        + '<br><span style="font-size:11px">点上方「刷新」重试</span></div>';
+    });
+}
+
+function stName(s){
+  return { DRAFT:'采集中', PENDING:'审核中', approved:'已通过', APPROVED:'已通过',
+           DELIVERED:'已下载', REJECTED:'已退回' }[s] || s;
+}
+
+function renderCases(){
+  var box = el('caseList');
+  if (!box) { return; }
+  if (!state.cases.length) {
+    box.innerHTML = '<div class="empty">还没有文书<br>去「办理」里新建一份</div>';
+    return;
+  }
+  var ready = 0;
+  box.innerHTML = state.cases.map(function(c){
+    if (c.status === 'APPROVED') { ready++; }
+    return '<div class="item" onclick="openDetail(' + c.id + ')">'
+      + '<div class="top"><span class="no">' + esc(c.caseNo) + '</span>'
+      + '<span class="st ' + c.status + '">' + stName(c.status) + '</span></div>'
+      + '<div class="type">' + esc(c.docType) + ' · ' + esc(c.clientName || '—') + '</div>'
+      + '<div class="muted">提交 ' + esc(c.createAt || '') + '</div>'
+      + (c.status === 'REJECTED' && c.rejectReason
+          ? '<div class="warnbox">退回原因：' + esc(c.rejectReason) + '</div>' : '')
+      + '</div>';
+  }).join('');
+  var b = el('badge');
+  if (b) {
+    if (ready > 0) { b.textContent = ready; b.classList.remove('hide'); }
+    else { b.classList.add('hide'); }
+  }
+}
+
+/* ================= 详情 ================= */
+function openDetail(id){
+  switchTab('detail');
+  el('detailBody').innerHTML = '<div class="empty">加载中…</div>';
+  fetch(api('/api/doc/sidebar/cases/' + id))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (j.code !== 0) { el('detailBody').innerHTML = '<div class="empty">' + esc(j.message || '') + '</div>'; return; }
+      state.current = j;
+      renderDetail(j);
+    })
+    .catch(function(e){ el('detailBody').innerHTML = '<div class="empty">异常：' + esc(e.message) + '</div>'; });
+}
+
+function detailVarSets(c){
+  var brief = {};
+  try { brief = JSON.parse(c.briefJson || '{}') || {}; } catch (e) { }
+  var vars = {};
+  if (brief.vars && typeof brief.vars === 'object') {
+    Object.keys(brief.vars).forEach(function(k){ vars[k] = String(brief.vars[k] || ''); });
+  } else {
+    var map = { opponent: 'opponentName', lawyer: 'lawyerName' };
+    Object.keys(brief).forEach(function(k){
+      vars[map[k] || k] = String(brief[k] || '');
+    });
+  }
+  if (!String(vars.clientName || '').trim() && c.clientName) { vars.clientName = c.clientName; }
+  var key = brief.templateKey || 'LETTER';
+  var tpl = state.pack.templates.filter(function(x){ return x.key === key; })[0];
+  var req = (tpl && tpl.requires) || [];
+  var used = (tpl && tpl.used) || [];
+  return { key: key, vars: vars, req: req, used: used };
+}
+
+function detailFieldHtml(k, vars, must){
+  var d = state.pack.dict[k] || {};
+  var val = vars[k] || '';
+  var h = '<label class="fl">' + esc(d.label || k)
+    + (must.indexOf(k) >= 0 ? ' <span class="req">*</span>' : '') + '</label>';
+  if (d.type === 'textarea') {
+    h += '<textarea id="dv_' + k + '" placeholder="' + esc(d.hint || '')
+      + '">' + esc(val) + '</textarea>';
+  } else {
+    h += '<input id="dv_' + k + '" value="' + esc(val)
+      + '" placeholder="' + esc(d.hint || '') + '">';
+  }
+  return h;
+}
+
+function renderDetail(j){
+  var c = j.case, d = j.draft, ev = j.events || [];
+  el('detailNo').textContent = c.caseNo || '';
+  var html = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">'
+    + '<span class="type" style="margin:0">' + esc(c.docType) + ' · ' + esc(c.clientName || '—') + '</span>'
+    + '<span class="st ' + c.status + '">' + stName(c.status) + '</span></div>';
+
+  if (c.status === 'REJECTED') {
+    var dv = detailVarSets(c);
+    html += '<div class="warnbox">律师退回原因：' + esc(c.rejectReason || '请补充信息后重新提交') + '</div>';
+    html += '<details class="grp" open><summary>补充信息（只改这里，正文由系统重新生成）</summary>';
+    PACK_GROUPS.forEach(function(g){
+      var keys = Object.keys(state.pack.dict).filter(function(k){
+        return state.pack.dict[k].group === g.k && dv.used.indexOf(k) >= 0;
+      });
+      if (!keys.length) { return; }
+      html += '<details class="grp"' + (keys.some(function(k){ return dv.req.indexOf(k) >= 0; }) ? ' open' : '') + '>'
+        + '<summary>' + g.t + '</summary>';
+      keys.forEach(function(k){ html += detailFieldHtml(k, dv.vars, dv.req); });
+      html += '</details>';
+    });
+    html += '</details>';
+    html += '<button class="primary block" style="margin:10px 0" onclick="resubmit(' + c.id + ')">补充后重新提交</button>';
+  }
+  if (c.status === 'APPROVED' || c.status === 'DELIVERED') {
+    html += '<button class="ok block" style="margin-bottom:10px" onclick="downloadCase(' + c.id + ')">下载 PDF</button>';
+  }
+
+  html += '<h3 style="margin-top:10px">文书正文（预览 · 只读，不能直接改）</h3>';
+  html += d ? '<div class="doc">' + (d.content || '') + '</div>'
+            : '<div class="empty">暂无正文</div>';
+
+  html += '<h3 style="margin-top:14px">审批记录</h3><div class="tl">';
+  if (!ev.length) { html += '<div class="empty">暂无记录</div>'; }
+  ev.forEach(function(e){
+    var bad = e.action === 'REJECTED';
+    html += '<div class="tlitem"><span class="tldot ' + (bad ? 'bad' : 'done') + '"></span>'
+      + '<b>' + actName(e.action) + '</b>'
+      + '<div class="tlnote">' + esc(e.operator || '系统') + ' · ' + esc(e.createAt || '') + '</div>'
+      + (e.detail ? '<div class="tlnote">' + esc(e.detail) + '</div>' : '')
+      + '</div>';
+  });
+  html += '</div>';
+  el('detailBody').innerHTML = html;
+}
+
+function actName(a){
+  return { SUBMITTED:'提交申请', AI_DRAFTED:'按模板生成初稿', LAWYER_EDITED:'律师修改',
+           APPROVED:'审核通过', REJECTED:'退回', RESUBMITTED:'补充后重新提交', PDF_GENERATED:'生成 PDF', DOWNLOADED:'下载' }[a] || a;
+}
+
+function resubmit(id){
+  var vars = {};
+  Object.keys(state.pack.dict).forEach(function(k){
+    var e = el('dv_' + k);
+    if (e) { vars[k] = e.value; }
+  });
+  if (!Object.keys(vars).length) { toast('补充信息未加载，稍后重试'); return; }
+  toast('正在重新提交…');
+  fetch(api('/api/doc/sidebar/cases/' + id + '/resubmit'), {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ operator: state.userid, vars: vars })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (j.code === 0) { toast('已补充并重新提交'); openDetail(id); }
+    else { toast('重提失败：' + (j.message || '')); }
+  }).catch(function(e){ toast('重提异常：' + e.message); });
+}
+
+function downloadCase(id){
+  toast('正在生成 PDF…');
+  window.location.href = api('/api/doc/sidebar/cases/' + id + '/download?userid=' + encodeURIComponent(state.userid));
+}
+
+/* ================= 自检 ================= */
+function diag(msg){ var d = el('diag'); if (d) { d.textContent = msg; } }
+
+function loadConfigs(){
+  fetch(api('/api/doc/sidebar/configs')).then(function(r){ return r.json(); }).then(function(j){
+    if (j.code !== 0) { diag(j.message || '不可用'); return; }
+    diag('启用企业 ' + j.data.length + ' 家：' + j.data.slice(0, 3).map(function(c){
+      return c.name + '(' + (c.ready ? '就绪' : '未配全') + ')'; }).join('、') + '…');
+  });
+}
+
+function showRouting(){
+  if (!state.corpid) { diag('缺少 corpid'); return; }
+  fetch(api('/api/doc/sidebar/routing?corpid=' + encodeURIComponent(state.corpid)))
+    .then(function(r){ return r.json(); }).then(function(j){ diag(j.detail || JSON.stringify(j)); });
+}
+
+function checkContext(){
+  diag('userid=' + (state.userid || '未识别')
+     + ' 客户=' + (state.externalUserid || '未取到')
+     + (state.mock ? ' （mock 模式）' : ''));
+}
+
+function downloadTestPdf(){
+  toast('正在生成测试 PDF…');
+  window.location.href = api('/api/doc/sidebar/test-pdf?title=' + encodeURIComponent('律师函'));
+}
+
+function esc(s){
+  if (s === null || s === undefined) { return ''; }
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/* 企微 webview 没有 console：任何 JS 错误直接打到页面顶部 */
+function showFatal(msg){
+  try {
+    localStorage.setItem('doc_last_error', String(msg));
+  } catch (e) { }
+  var b = el('errbar');
+  if (b) { b.textContent = String(msg).slice(0, 300); b.classList.remove('hide'); }
+}
+window.onerror = function(msg, src, line, col){
+  showFatal('JS错误: ' + msg + ' @' + (line || '?') + ':' + (col || '?'));
+};
+window.onunhandledrejection = function(e){
+  var r = e && e.reason;
+  showFatal('Promise错误: ' + (r && r.message ? r.message : r));
+};
+
+
+/* ================= 多文书工作台 ================= */
+var PACK_GROUPS = [
+  { k:'me',    t:'我方当事人', open:true },
+  { k:'you',   t:'对方 / 被执行人', open:true },
+  { k:'case',  t:'案件信息', open:false },
+  { k:'money', t:'金额与利息', open:true },
+  { k:'doc',   t:'律师与专项信息', open:false }
+];
+
+function packInit(){
+  if (state.pack.loaded) { return; }
+  state.pack.loaded = true;
+
+  // 律师信息、法院等长期不变项，下次自动带出
+  try {
+    var stable = JSON.parse(localStorage.getItem('doc_stable_' + state.corpid) || '{}');
+    Object.keys(stable).forEach(function(k){
+      if (stable[k] && !state.pack.vars[k]) { state.pack.vars[k] = stable[k]; }
+    });
+  } catch (e) { }
+
+  // 会话模式里已经说过的客户信息，直接带过来
+  ['clientName','opponentName','amount','facts'].forEach(function(k){
+    if (state.brief[k] && !state.pack.vars[k]) { state.pack.vars[k] = state.brief[k]; }
+  });
+
+  Promise.all([
+    fetch(api('/api/doc/sidebar/doc-templates')).then(function(r){ return r.json(); }),
+    fetch(api('/api/doc/sidebar/doc-vars')).then(function(r){ return r.json(); })
+  ]).then(function(res){
+    if (res[0] && res[0].code === 0) { state.pack.templates = res[0].data || []; }
+    if (res[1] && res[1].code === 0) { state.pack.dict = res[1].data || {}; }
+    renderTplList();
+  }).catch(function(e){
+    el('tplList').innerHTML = '<div class="warnbox">加载文书类型失败：' + esc(e.message) + '</div>';
+  });
+}
+
+function renderTplList(){
+  var box = el('tplList');
+  if (!box) { return; }
+  if (!state.pack.templates.length) { box.innerHTML = '<div class="muted">暂无可用文书</div>'; return; }
+  box.innerHTML = state.pack.templates.map(function(t){
+    var on = state.pack.selected.indexOf(t.key) >= 0;
+    return '<div class="tpl' + (on ? ' on' : '') + '" onclick="toggleTpl(\'' + t.key + '\')">'
+      + '<div class="bx">' + (on ? '✓' : '') + '</div>'
+      + '<div><div class="nm">' + esc(t.name) + '</div>'
+      + '<div class="dg">' + esc(t.stage || '') + (t.toCourt ? ' · 提交法院' : '') + '</div></div>'
+      + '</div>';
+  }).join('');
+}
+
+function toggleTpl(key){
+  var i = state.pack.selected.indexOf(key);
+  if (i >= 0) { state.pack.selected.splice(i, 1); } else { state.pack.selected.push(key); }
+  renderTplList();
+}
+
+function requiredMust(){
+  return formFieldSets().req;
+}
+
+function requiredMissing(){
+  return requiredMust()
+    .filter(function(k){ return !String(state.pack.vars[k] || '').trim(); })
+    .map(function(k){ return (state.pack.dict[k] && state.pack.dict[k].label) || k; });
+}
+
+function switchStep(n){
+  state.pack.step = n;
+  ['stepPick','stepForm','stepReview'].forEach(function(id, i){
+    var e = el(id);
+    if (e) { e.classList.toggle('hide', i !== n - 1); }
+  });
+  ['stp1','stp2','stp3'].forEach(function(id, i){
+    var e = el(id);
+    if (e) { e.className = (i + 1 === n) ? 'on' : (i + 1 < n ? 'done' : ''); }
+  });
+  var w = el('wrap');
+  if (w) { w.scrollTop = 0; }
+}
+
+function goStep(n){
+  if (n === 2 && !state.pack.selected.length) { toast('请至少勾选一份文书'); return; }
+  if (n === 3) {
+    var miss = requiredMissing();
+    if (miss.length) {
+      switchStep(2);
+      toast('还有必填没填：' + miss.slice(0, 2).join('、'), 2800);
+      return;
+    }
+    doPreview();
+    return;
+  }
+  switchStep(n);
+  if (n === 2) { renderVarForm(); }
+}
+
+function formFieldSets(){
+  var req = [], used = [];
+  state.pack.selected.forEach(function(k){
+    var t = state.pack.templates.filter(function(x){ return x.key === k; })[0];
+    ((t && t.requires) || []).forEach(function(f){ if (req.indexOf(f) < 0) { req.push(f); } });
+    ((t && t.used) || []).forEach(function(f){ if (used.indexOf(f) < 0) { used.push(f); } });
+  });
+  var opt = used.filter(function(f){ return req.indexOf(f) < 0 && state.pack.dict[f]; });
+  return { req: req, opt: opt };
+}
+
+function fieldHtml(k, req){
+  var d = state.pack.dict[k] || {};
+  if (!String(state.pack.vars[k] || '').trim() && d.default) { state.pack.vars[k] = d.default; }
+  var val = state.pack.vars[k] || '';
+  var h = '<label class="fl">' + esc(d.label || k) + (req ? ' <span class="req">*</span>' : '') + '</label>';
+  if (d.type === 'textarea') {
+    h += '<textarea id="v_' + k + '" oninput="setVar(\'' + k + '\')" placeholder="'
+      + esc(d.hint || '') + '">' + esc(val) + '</textarea>';
+  } else {
+    h += '<input id="v_' + k + '" oninput="setVar(\'' + k + '\')" value="'
+      + esc(val) + '" placeholder="' + esc(d.hint || '') + '">';
+  }
+  return h;
+}
+
+function renderVarForm(){
+  var box = el('varGroups');
+  if (!box) { return; }
+  var sets = formFieldSets();
+  var html = '';
+  PACK_GROUPS.forEach(function(g){
+    var reqKeys = Object.keys(state.pack.dict).filter(function(k){
+      return state.pack.dict[k].group === g.k && sets.req.indexOf(k) >= 0;
+    });
+    var optKeys = Object.keys(state.pack.dict).filter(function(k){
+      return state.pack.dict[k].group === g.k && sets.opt.indexOf(k) >= 0;
+    });
+    if (!reqKeys.length && !optKeys.length) { return; }
+    html += '<details class="grp"' + (reqKeys.length ? ' open' : '') + '><summary>' + g.t
+      + (reqKeys.length ? '' : '（选填）') + '</summary>';
+    reqKeys.forEach(function(k){ html += fieldHtml(k, true); });
+    if (optKeys.length) {
+      html += '<details class="grp" style="margin-top:8px;background:#f8fafc"><summary>更多选填</summary>';
+      optKeys.forEach(function(k){ html += fieldHtml(k, false); });
+      html += '</details>';
+    }
+    html += '</details>';
+  });
+  if (!html) { html = '<div class="empty">先回到第一步勾选文书</div>'; }
+  box.innerHTML = html;
+}
+
+function setVar(k){
+  var e = el('v_' + k);
+  state.pack.vars[k] = e ? e.value : '';
+  // 与会话模式共用客户信息
+  if (['clientName','opponentName','amount','facts'].indexOf(k) >= 0) {
+    state.brief[k] = state.pack.vars[k];
+  }
+  if (['lawyerName','lawyerLicense','courtName','cause'].indexOf(k) >= 0) { saveStable(); }
+}
+
+function collectVars(){
+  Object.keys(state.pack.dict).forEach(function(k){
+    var e = el('v_' + k);
+    if (e) { state.pack.vars[k] = e.value; }
+  });
+  return state.pack.vars;
+}
+
+function saveStable(){
+  try {
+    var o = {};
+    ['lawyerName','lawyerLicense','courtName','cause'].forEach(function(k){
+      if (state.pack.vars[k]) { o[k] = state.pack.vars[k]; }
+    });
+    localStorage.setItem('doc_stable_' + state.corpid, JSON.stringify(o));
+  } catch (e) { }
+}
+
+function doPreview(){
+  collectVars();
+  toast('正在生成…');
+  fetch(api('/api/doc/sidebar/doc-preview'), {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      corpid: state.corpid,
+      templateKeys: state.pack.selected,
+      vars: state.pack.vars
+    })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (j.code !== 0) { toast(j.message || '生成失败', 2800); return; }
+    state.pack.rendered = j.data || [];
+    if (!state.pack.rendered.length) { toast('没有生成任何文书'); return; }
+    state.pack.activeDoc = 0;
+    switchStep(3);
+    renderDocTabs();
+    showDoc(0);
+  }).catch(function(e){ toast('生成异常：' + e.message, 2800); });
+}
+
+function renderDocTabs(){
+  var box = el('docTabs');
+  if (!box) { return; }
+  box.innerHTML = state.pack.rendered.map(function(d, i){
+    return '<span class="' + (i === state.pack.activeDoc ? 'on' : '')
+      + '" onclick="showDoc(' + i + ')">' + esc(d.name) + '</span>';
+  }).join('');
+}
+
+function showDoc(i){
+  state.pack.activeDoc = i;
+  renderDocTabs();
+  var d = state.pack.rendered[i];
+  var box = el('previewBody');
+  if (box) {
+    box.innerHTML = d ? d.html : '<div class="empty">无内容</div>';
+    box.scrollTop = 0;
+  }
+}
+
+function previewPdf(){
+  var d = state.pack.rendered[state.pack.activeDoc];
+  if (!d) { toast('还没有可预览的文书'); return; }
+  toast('正在生成 PDF…');
+  fetch(api('/api/doc/sidebar/doc-preview-pdf'), {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ corpid: state.corpid, templateKey: d.key, vars: state.pack.vars })
+  }).then(function(r){
+    if (!r.ok) { throw new Error('生成失败'); }
+    return r.blob();
+  }).then(function(b){
+    var url = URL.createObjectURL(b);
+    window.open(url, '_blank');
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }).catch(function(e){ toast('预览失败：' + e.message, 2800); });
+}
+
+function submitPack(btn){
+  if (!state.userid) { toast('未识别使用者，请重新进入侧边栏'); return; }
+  var miss = requiredMissing();
+  if (miss.length) { toast('还有必填没填：' + miss.slice(0, 2).join('、'), 2800); return; }
+
+  var old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+
+  fetch(api('/api/doc/sidebar/doc-submit'), {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      corpid: state.corpid,
+      userid: state.userid,
+      externalUserid: state.externalUserid || null,
+      chatId: qs('chatid') || null,
+      templateKeys: state.pack.selected,
+      vars: state.pack.vars
+    })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (j.code !== 0) { toast(j.message || '提交失败', 3200); return; }
+    showPackCreated(j);
+  }).catch(function(e){
+    toast('提交异常：' + e.message, 3200);
+  }).then(function(){
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  });
+}
+
+function showPackCreated(j){
+  var items = j.data || [];
+  var rows = items.map(function(x){
+    return '<div style="display:flex;justify-content:space-between;align-items:center;'
+      + 'padding:7px 0;border-bottom:1px solid #f1f5f9">'
+      + '<span style="font-size:12px">' + esc(x.name) + '</span>'
+      + '<span class="no">' + esc(x.caseNo) + '</span></div>';
+  }).join('');
+  var body = '<div class="okmark">✓</div>'
+    + '<div class="st-hd">已提交 ' + items.length + ' 份文书</div>'
+    + '<div style="max-height:32vh;overflow:auto;margin:6px 0">' + rows + '</div>'
+    + '<div class="muted" style="text-align:center">律师审核通过后可在「我的文书」下载</div>';
+  var foot = '<button onclick="closeSheet();resetPack();">继续办理</button>'
+    + '<button class="primary" onclick="closeSheet();switchTab(\'list\');">查看我的文书</button>';
+  openSheet(body, foot);
+  loadMyCases();
+}
+
+function resetPack(){
+  var keep = {};
+  ['lawyerName','lawyerLicense','courtName','cause'].forEach(function(k){
+    if (state.pack.vars[k]) { keep[k] = state.pack.vars[k]; }
+  });
+  state.pack.vars = keep;
+  state.pack.selected = [];
+  state.pack.rendered = [];
+  state.pack.activeDoc = 0;
+  renderTplList();
+  switchStep(1);
+}
+
+boot();
+
+/* 输入框：Enter 发送、Shift+Enter 换行、自适应高度 */
+(function(){
+  var box = el('chatInput');
+  if (!box) { return; }
+  box.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+  });
+  box.addEventListener('input', function(){
+    box.style.height = 'auto';
+    box.style.height = Math.min(box.scrollHeight, 96) + 'px';
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# 构建产物
+target/
+*.class
+*.log
+*.log.*
+
+# 本地环境 / 凭据（严禁提交）
+application.yml.local
+.env
+.env.*
+*.pem
+*.p12
+*.jks
+*.key
+WW_verify_*.txt
+
+# 运行时数据与备份
+data/
+outputs/
+output/
+data_old_bak*/
+data_local_bak*/
+
+# 第三方二进制 SDK 与字体（按许可自行放置）
+*.dll
+*.so
+*.ttf
+
+# IDE / 系统
+.idea/
+.vscode/
+*.iml
+.DS_Store
